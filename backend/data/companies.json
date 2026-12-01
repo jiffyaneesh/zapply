@@ -1,0 +1,18 @@
+[
+  {"name": "Stripe", "ats": "greenhouse", "board_token": "stripe"},
+  {"name": "Airbnb", "ats": "greenhouse", "board_token": "airbnb"},
+  {"name": "Discord", "ats": "greenhouse", "board_token": "discord"},
+  {"name": "Cloudflare", "ats": "greenhouse", "board_token": "cloudflare"},
+  {"name": "Figma", "ats": "greenhouse", "board_token": "figma"},
+  {"name": "Datadog", "ats": "greenhouse", "board_token": "datadog"},
+  {"name": "Ramp", "ats": "ashby", "board_token": "ramp"},
+  {"name": "Linear", "ats": "ashby", "board_token": "linear"},
+  {"name": "Vercel", "ats": "ashby", "board_token": "vercel"},
+  {"name": "OpenAI", "ats": "ashby", "board_token": "openai"},
+  {"name": "Spotify", "ats": "lever", "board_token": "spotify"},
+  {"name": "Palantir", "ats": "lever", "board_token": "palantir"},
+  {"name": "Duolingo", "ats": "greenhouse", "board_token": "duolingo"},
+  {"name": "Robinhood", "ats": "greenhouse", "board_token": "robinhood"},
+  {"name": "Brex", "ats": "greenhouse", "board_token": "brex"},
+  {"name": "Rippling", "ats": "ashby", "board_token": "rippling"}
+]
