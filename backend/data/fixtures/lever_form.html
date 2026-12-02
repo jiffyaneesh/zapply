@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture Co - Product Designer (Lever-style)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; }
+      ul { list-style: none; padding: 0; }
+      .application-question { margin: 16px 0; }
+      .required { color: #c00; }
+      .banner { color: green; font-weight: bold; }
+      .error { color: #c00; }
+    </style>
+  </head>
+  <body>
+    <form id="app" novalidate>
+      <ul>
+        <li class="application-question resume">
+          <label>
+            <div class="application-label">Resume/CV<span class="required">✱</span></div>
+            <div class="application-field"><input type="file" name="resume" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">Full name<span class="required">✱</span></div>
+            <div class="application-field"><input type="text" name="name" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">Email<span class="required">✱</span></div>
+            <div class="application-field"><input type="email" name="email" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">Phone<span class="required">✱</span></div>
+            <div class="application-field"><input type="text" name="phone" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">Current location<span class="required">✱</span></div>
+            <div class="application-field"><input type="text" name="location" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">Current company<span class="required">✱</span></div>
+            <div class="application-field"><input type="text" name="org" required /></div>
+          </label>
+        </li>
+        <li class="application-question">
+          <label>
+            <div class="application-label">LinkedIn URL</div>
+            <div class="application-field"><input type="text" name="urls[LinkedIn]" /></div>
+          </label>
+        </li>
+      </ul>
+
+      <div class="section application-form" data-qa="additional-cards">
+        <h4 data-qa="card-name">Eligibility</h4>
+        <ul>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width multiple-choice">
+                <div class="text">Are you legally authorized to work in the United States?<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <ul data-qa="multiple-choice">
+                  <li><label><input type="radio" name="cards[a1][field0]" value="Yes" required /><span class="application-answer-alternative">Yes</span></label></li>
+                  <li><label><input type="radio" name="cards[a1][field0]" value="No" required /><span class="application-answer-alternative">No</span></label></li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width multiple-choice">
+                <div class="text">Do you have any, or anticipate any upcoming offer deadlines?<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <ul data-qa="multiple-choice">
+                  <li><label><input type="radio" name="cards[a2][field0]" value="Yes" required /><span class="application-answer-alternative">Yes</span></label></li>
+                  <li><label><input type="radio" name="cards[a2][field0]" value="No" required /><span class="application-answer-alternative">No</span></label></li>
+                </ul>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="section application-form" data-qa="additional-cards">
+        <h4 data-qa="card-name">Education</h4>
+        <ul>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width dropdown">
+                <div class="text">Which university are you currently attending or did you last attend? Please select "Other (School Not Listed)" if your school is not listed.<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <div class="application-dropdown">
+                  <select name="cards[b1][field0]" required>
+                    <option value="">Select…</option>
+                    <option>Stanford University</option>
+                    <option>University of California, Berkeley</option>
+                    <option>Did not attend university</option>
+                    <option>Other - School Not Listed</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width dropdown">
+                <div class="text">Please include your intended graduation year for the degree or relevant learning program that you are currently pursuing or have completed.<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <div class="application-dropdown">
+                  <select name="cards[b2][field0]" required>
+                    <option value="">Select…</option>
+                    <option>2022</option>
+                    <option>2023</option>
+                    <option>2024</option>
+                    <option>2025</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width dropdown">
+                <div class="text">Please tell us how you heard about this opportunity.<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <div class="application-dropdown">
+                  <select name="cards[b3][field0]" required>
+                    <option value="">Select…</option>
+                    <option>LinkedIn</option>
+                    <option>Referral</option>
+                    <option>Company website</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width multiple-select">
+                <div class="text">Which languages do you work in?</div>
+              </div>
+              <div class="application-field full-width">
+                <ul data-qa="checkboxes">
+                  <li><label><input type="checkbox" name="cards[b4][field0]" value="English" /><span class="application-answer-alternative">English (ENG)</span></label></li>
+                  <li><label><input type="checkbox" name="cards[b4][field0]" value="Spanish" /><span class="application-answer-alternative">Spanish (ESP)</span></label></li>
+                </ul>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="section application-form" data-qa="additional-cards">
+        <h4 data-qa="card-name">Portfolio</h4>
+        <ul>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width">
+                <div class="text">Please share your portfolio password if any of your projects are password protected [N/A if no password needed].<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <input type="text" name="cards[c1][field0]" required />
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width">
+                <div class="text">What is the most challenging project you have designed for and what did you learn?<span class="required">✱</span></div>
+              </div>
+              <div class="application-field full-width required-field">
+                <textarea name="cards[c2][field0]" required></textarea>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <button type="submit" id="btn-submit">Submit application</button>
+    </form>
+    <div id="result"></div>
+
+    <script>
+      // Enough of Lever's behaviour to exercise submit confirmation and rejection paths.
+      const form = document.getElementById('app');
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const mode = new URLSearchParams(window.location.search);
+        // ?silent: the click does nothing observable. ?reject: the server refuses (e.g. spam filter).
+        if (mode.has('silent')) return;
+        const result = document.getElementById('result');
+        if (mode.has('reject')) {
+          result.innerHTML = '<p class="error">Your application was flagged as possible spam.</p>';
+          return;
+        }
+        document.querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
+        const invalid = [...form.querySelectorAll('input, select, textarea')].filter((el) => {
+          if (!el.required) return false;
+          if (el.type === 'radio') return !form.querySelector(`input[name="${el.name}"]:checked`);
+          if (el.type === 'file') return false;
+          return !el.value;
+        });
+        if (invalid.length) {
+          invalid.forEach((el) => el.setAttribute('aria-invalid', 'true'));
+          result.innerHTML = '<p class="error">Please complete the required fields.</p>';
+          return;
+        }
+        form.style.display = 'none';
+        result.innerHTML = '<p class="banner">Application submitted! Thank you for applying.</p>';
+      });
+    </script>
+  </body>
+</html>

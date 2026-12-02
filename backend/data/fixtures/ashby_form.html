@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture Co - Account Director (Ashby-style)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; }
+      .ashby-application-form-field-entry { margin: 16px 0; }
+      .ashby-application-form-question-title { display: block; font-weight: 600; margin-bottom: 4px; }
+      ._required_x::after { content: " *"; color: #c00; }
+      .ashby-application-form-input-yesno-option[aria-pressed="true"] { background: #222; color: #fff; }
+      [role="listbox"] { border: 1px solid #ccc; padding: 4px; }
+      [role="option"] { padding: 4px; cursor: pointer; }
+      .ok { color: green; }
+      .err { color: #c00; }
+    </style>
+  </head>
+  <body>
+    <div class="ashby-application-form-container">
+      <div class="ashby-application-form-section-container">
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="_systemfield_name">Legal Name</label>
+          <input id="_systemfield_name" name="_systemfield_name" type="text" required />
+        </div>
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="_systemfield_email">Email</label>
+          <input id="_systemfield_email" name="_systemfield_email" type="email" required />
+        </div>
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="_systemfield_resume">Resume</label>
+          <div class="ashby-application-form-input-file">
+            <input id="_systemfield_resume" type="file" required style="position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);" />
+            <button type="button">Upload File</button>
+          </div>
+        </div>
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="phone-field">Phone Number</label>
+          <input id="phone-field" name="phone-field" type="tel" required />
+        </div>
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="_systemfield_location">Where are you currently located?</label>
+          <div class="_inputContainer">
+            <input
+              id="_systemfield_location"
+              class="ashby-application-form-input-autocomplete"
+              placeholder="Start typing..."
+              aria-autocomplete="list"
+              aria-expanded="false"
+              role="combobox"
+              autocomplete="off"
+            />
+          </div>
+          <div id="location-listbox" role="listbox" hidden></div>
+        </div>
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title _required_x" for="start-date">When can you start a new role?</label>
+          <input id="start-date" type="text" placeholder="Pick date..." class="ashby-application-form-input-date" required />
+        </div>
+
+        <div class="ashby-application-form-field-entry" data-q="auth">
+          <label class="ashby-application-form-question-title _required_x" for="q-auth">Are you authorized to work in the country where the job is located?</label>
+          <div class="ashby-application-form-input-yesno">
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="yes">Yes</button>
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="no">No</button>
+            <input id="q-auth" type="checkbox" tabindex="-1" name="q-auth" style="opacity:0;width:1px;height:1px" />
+          </div>
+        </div>
+        <div class="ashby-application-form-field-entry" data-q="sponsor">
+          <label class="ashby-application-form-question-title _required_x" for="q-sponsor">Will you now or in the future require sponsorship for employment visa status in this country?</label>
+          <div class="ashby-application-form-input-yesno">
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="yes">Yes</button>
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="no">No</button>
+            <input id="q-sponsor" type="checkbox" tabindex="-1" name="q-sponsor" style="opacity:0;width:1px;height:1px" />
+          </div>
+        </div>
+        <div class="ashby-application-form-field-entry" data-q="office">
+          <label class="ashby-application-form-question-title _required_x" for="q-office">Are you able to work from a local office three days per week?</label>
+          <div class="ashby-application-form-input-yesno">
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="yes">Yes</button>
+            <button type="button" class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="no">No</button>
+            <input id="q-office" type="checkbox" tabindex="-1" name="q-office" style="opacity:0;width:1px;height:1px" />
+          </div>
+        </div>
+
+        <div class="ashby-application-form-field-entry">
+          <label class="ashby-application-form-question-title" for="extra">Additional Information</label>
+          <textarea id="extra" name="extra" class="ashby-application-form-input-textarea" rows="3"></textarea>
+        </div>
+      </div>
+
+      <div class="ashby-application-form-section-container">
+        <fieldset class="ashby-application-form-input-checkbox-group">
+          <label class="ashby-application-form-question-title _required_x" for="attest-group">I hereby certify that the answers given by me are true and correct to the best of my knowledge.</label>
+          <div class="ashby-application-form-input-checkbox-group-option">
+            <span><input type="checkbox" id="attest-0" name="I confirm I have read the above." /></span>
+            <label for="attest-0" class="ashby-application-form-input-checkbox-group-option-label">I confirm I have read the above.</label>
+          </div>
+        </fieldset>
+      </div>
+
+      <button type="button" id="submit" class="ashby-application-form-submit-button"><span>Submit Application</span></button>
+    </div>
+    <div id="result"></div>
+
+    <script>
+      // Yes/No buttons mirror into a hidden checkbox, like Ashby.
+      document.querySelectorAll('.ashby-application-form-input-yesno').forEach((box) => {
+        box.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+            box.dataset.answer = btn.dataset.option;
+          });
+        });
+      });
+
+      const locationInput = document.getElementById('_systemfield_location');
+      const listbox = document.getElementById('location-listbox');
+      const places = ['San Francisco, California, United States', 'San Francisco, Cundinamarca, Colombia'];
+      locationInput.addEventListener('input', () => {
+        const typed = locationInput.value.toLowerCase();
+        const hits = places.filter((p) => p.toLowerCase().includes(typed.split(',')[0].trim()));
+        listbox.innerHTML = '';
+        listbox.hidden = hits.length === 0;
+        hits.forEach((p) => {
+          const option = document.createElement('div');
+          option.setAttribute('role', 'option');
+          option.textContent = p;
+          option.addEventListener('click', () => {
+            locationInput.value = p;
+            listbox.hidden = true;
+          });
+          listbox.appendChild(option);
+        });
+      });
+
+      document.getElementById('submit').addEventListener('click', () => {
+        const result = document.getElementById('result');
+        document.querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
+        const bad = [];
+        document.querySelectorAll('input[required], textarea[required]').forEach((el) => {
+          if (el.type !== 'file' && !el.value) bad.push(el);
+        });
+        document.querySelectorAll('.ashby-application-form-input-yesno').forEach((box) => {
+          if (!box.dataset.answer) bad.push(box.querySelector('input'));
+        });
+        if (!document.getElementById('attest-0').checked) bad.push(document.getElementById('attest-0'));
+        if (bad.length) {
+          bad.forEach((el) => el.setAttribute('aria-invalid', 'true'));
+          result.innerHTML = '<p class="err">Your form needs corrections. Please complete the required fields.</p>';
+          return;
+        }
+        document.querySelector('.ashby-application-form-container').style.display = 'none';
+        result.innerHTML = '<p class="ok">Your application was successfully submitted. We will be in touch.</p>';
+      });
+    </script>
+  </body>
+</html>
