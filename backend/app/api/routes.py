@@ -1,0 +1,671 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from app.apply.batch import BatchBusy, BatchRunner
+from app.apply.runner import (
+    ApplyBlocked,
+    answer_missing,
+    fill_application,
+    resolve_unconfirmed,
+    submit_application,
+)
+from app.config import get_settings
+from app.db import get_db, loads, dumps, utcnow
+from app.discover.crawl import crawl_all, seed_companies
+from app.llm.router import get_llm
+from app.match.scorer import score_unscored
+from app.profile.readiness import check_readiness
+from app.profile.schema import Profile, empty_profile
+from app.tailor.engine import parse_resume_text, tailor_for_job
+
+SUPPORTED_ATS = ("greenhouse", "lever", "ashby")
+
+router = APIRouter()
+TailorMode = Literal["off", "honest", "aggressive"]
+
+
+def load_profile() -> Profile:
+    with get_db() as conn:
+        row = conn.execute("SELECT data_json FROM profile WHERE id = 1").fetchone()
+    if not row:
+        return empty_profile()
+    return Profile.model_validate(loads(row["data_json"]))
+
+
+def save_profile(profile: Profile) -> Profile:
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO profile (id, data_json, updated_at)
+            VALUES (1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at
+            """,
+            (dumps(profile.model_dump()), utcnow()),
+        )
+    return profile
+
+
+@router.get("/health")
+def health() -> dict[str, Any]:
+    llm = get_llm()
+    with get_db() as conn:
+        jobs = conn.execute("SELECT COUNT(*) AS c FROM jobs").fetchone()["c"]
+        companies = conn.execute("SELECT COUNT(*) AS c FROM companies").fetchone()["c"]
+        matches = conn.execute("SELECT COUNT(*) AS c FROM matches").fetchone()["c"]
+        tailors = conn.execute("SELECT COUNT(*) AS c FROM tailors").fetchone()["c"]
+        applies = conn.execute("SELECT COUNT(*) AS c FROM applies").fetchone()["c"]
+    return {
+        "ok": True,
+        "jobs": jobs,
+        "companies": companies,
+        "matches": matches,
+        "tailors": tailors,
+        "applies": applies,
+        "llm": llm.status(),
+    }
+
+
+@router.get("/profile")
+def get_profile() -> dict[str, Any]:
+    return load_profile().model_dump()
+
+
+@router.put("/profile")
+def put_profile(body: Profile) -> dict[str, Any]:
+    return save_profile(body).model_dump()
+
+
+@router.get("/profile/readiness")
+def profile_readiness() -> dict[str, Any]:
+    return dict(check_readiness(load_profile()))
+
+
+@router.post("/profile/parse-resume")
+def profile_parse_resume(body: dict[str, str]) -> dict[str, Any]:
+    text = (body.get("text") or "").strip()
+    if len(text) < 40:
+        raise HTTPException(400, "Paste resume text (min ~40 chars)")
+    try:
+        parsed = parse_resume_text(text)
+    except Exception as exc:
+        raise HTTPException(502, f"Parse failed: {exc}") from exc
+    # Keep existing prefs / answer_bank
+    current = load_profile()
+    parsed.preferences = current.preferences
+    parsed.answer_bank = current.answer_bank
+    return save_profile(parsed).model_dump()
+
+
+@router.post("/discover/seed")
+def discover_seed() -> dict[str, Any]:
+    n = seed_companies()
+    with get_db() as conn:
+        count = conn.execute("SELECT COUNT(*) AS c FROM companies").fetchone()["c"]
+    return {"seeded": n, "companies": count}
+
+
+@router.post("/discover/crawl")
+async def discover_crawl() -> dict[str, Any]:
+    return await crawl_all()
+
+
+@router.get("/companies")
+def list_companies() -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT id, name, ats, board_token FROM companies ORDER BY name"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/companies")
+def add_company(body: dict[str, str]) -> dict[str, Any]:
+    name = body.get("name", "").strip()
+    ats = body.get("ats", "").strip().lower()
+    token = body.get("board_token", "").strip()
+    if not name or not ats or not token:
+        raise HTTPException(400, "name, ats, board_token required")
+    if ats not in {"greenhouse", "lever", "ashby"}:
+        raise HTTPException(400, "ats must be greenhouse|lever|ashby")
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO companies (name, ats, board_token)
+            VALUES (?, ?, ?)
+            ON CONFLICT(ats, board_token) DO UPDATE SET name = excluded.name
+            """,
+            (name, ats, token),
+        )
+        row = conn.execute(
+            "SELECT id, name, ats, board_token FROM companies WHERE ats = ? AND board_token = ?",
+            (ats, token),
+        ).fetchone()
+    return dict(row)
+
+
+@router.get("/jobs")
+def list_jobs(
+    min_score: int | None = Query(default=None),
+    q: str | None = None,
+    ats: str | None = None,
+    limit: int = Query(default=50, le=200),
+    offset: int = 0,
+) -> dict[str, Any]:
+    clauses = ["1=1"]
+    params: list[Any] = []
+    if min_score is not None:
+        clauses.append("COALESCE(m.score, -1) >= ?")
+        params.append(min_score)
+    if q:
+        clauses.append("(j.title LIKE ? OR j.company LIKE ? OR j.location LIKE ?)")
+        like = f"%{q}%"
+        params.extend([like, like, like])
+    if ats:
+        clauses.append("j.ats = ?")
+        params.append(ats)
+    where = " AND ".join(clauses)
+    params.extend([limit, offset])
+    with get_db() as conn:
+        total = conn.execute(
+            f"""
+            SELECT COUNT(*) AS c FROM jobs j
+            LEFT JOIN matches m ON m.job_id = j.id
+            WHERE {where}
+            """,
+            params[:-2],
+        ).fetchone()["c"]
+        rows = conn.execute(
+            f"""
+            SELECT j.id, j.external_id, j.ats, j.company, j.title, j.location, j.remote,
+                   j.url, j.apply_url, j.updated_at,
+                   m.score, m.verdict, m.reasons_json
+            FROM jobs j
+            LEFT JOIN matches m ON m.job_id = j.id
+            WHERE {where}
+            ORDER BY COALESCE(m.score, -1) DESC, j.updated_at DESC
+            LIMIT ? OFFSET ?
+            """,
+            params,
+        ).fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["remote"] = bool(item.get("remote"))
+        item["reasons"] = loads(item.pop("reasons_json", None), [])
+        items.append(item)
+    return {"total": total, "items": items}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: int) -> dict[str, Any]:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT j.*, m.score, m.verdict, m.reasons_json
+            FROM jobs j
+            LEFT JOIN matches m ON m.job_id = j.id
+            WHERE j.id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "job not found")
+    item = dict(row)
+    item["remote"] = bool(item.get("remote"))
+    item["reasons"] = loads(item.pop("reasons_json", None), [])
+    item.pop("raw_json", None)
+    return item
+
+
+@router.post("/match/score")
+def match_score(
+    limit: int = Query(default=40, le=100),
+    use_llm: bool = Query(default=True),
+) -> dict[str, Any]:
+    profile = load_profile()
+    if not profile.skills and not profile.preferences.titles and not profile.summary:
+        raise HTTPException(400, "Fill profile (skills/titles/summary) before scoring")
+    return score_unscored(profile, limit=limit, use_llm=use_llm)
+
+
+@router.post("/applications")
+def create_application(body: dict[str, Any]) -> dict[str, Any]:
+    job_id = body.get("job_id")
+    if not job_id:
+        raise HTTPException(400, "job_id required")
+    status = body.get("status", "queued")
+    now = utcnow()
+    with get_db() as conn:
+        job = conn.execute("SELECT id FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not job:
+            raise HTTPException(404, "job not found")
+        cur = conn.execute(
+            """
+            INSERT INTO applications (job_id, status, notes, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (job_id, status, body.get("notes", ""), now, now),
+        )
+        app_id = cur.lastrowid
+        row = conn.execute("SELECT * FROM applications WHERE id = ?", (app_id,)).fetchone()
+    return dict(row)
+
+
+@router.get("/applications")
+def list_applications() -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT a.*, j.title, j.company, j.url, j.ats
+            FROM applications a
+            JOIN jobs j ON j.id = a.job_id
+            ORDER BY a.updated_at DESC
+            """
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _tailor_row(row: Any) -> dict[str, Any]:
+    item = dict(row)
+    item["original"] = loads(item.pop("original_json", None), {})
+    item["tailored"] = loads(item.pop("tailored_json", None), {})
+    item["diff"] = loads(item.pop("diff_json", None), [])
+    item["honesty"] = loads(item.pop("honesty_json", None), {})
+    item["has_pdf"] = bool(item.get("pdf_path") and Path(item["pdf_path"]).exists())
+    return item
+
+
+@router.post("/jobs/{job_id}/tailor")
+def create_tailor(
+    job_id: int,
+    mode: TailorMode = Query(default="honest"),
+) -> dict[str, Any]:
+    profile = load_profile()
+    if not profile.summary and not profile.work_experience and not profile.skills:
+        raise HTTPException(400, "Fill profile (or parse resume) before tailoring")
+    with get_db() as conn:
+        job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if not job:
+        raise HTTPException(404, "job not found")
+    try:
+        result = tailor_for_job(profile, dict(job), mode=mode)
+    except Exception as exc:
+        raise HTTPException(502, f"Tailor failed: {exc}") from exc
+
+    now = utcnow()
+    status = "needs_review"
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO tailors (
+              job_id, mode, status, original_json, tailored_json, cover_letter,
+              diff_json, honesty_json, pdf_path, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(job_id) DO UPDATE SET
+              mode = excluded.mode,
+              status = excluded.status,
+              original_json = excluded.original_json,
+              tailored_json = excluded.tailored_json,
+              cover_letter = excluded.cover_letter,
+              diff_json = excluded.diff_json,
+              honesty_json = excluded.honesty_json,
+              pdf_path = excluded.pdf_path,
+              updated_at = excluded.updated_at
+            """,
+            (
+                job_id,
+                result["mode"],
+                status,
+                dumps(result["original"]),
+                dumps(result["tailored"]),
+                result["cover_letter"],
+                dumps(result["diff"]),
+                dumps(result["honesty"]),
+                result["pdf_path"],
+                now,
+                now,
+            ),
+        )
+        # Also ensure an application row exists in tailored state
+        existing = conn.execute(
+            "SELECT id FROM applications WHERE job_id = ? ORDER BY id DESC LIMIT 1",
+            (job_id,),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ?",
+                ("tailored", now, existing["id"]),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO applications (job_id, status, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (job_id, "tailored", "", now, now),
+            )
+        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+    out = _tailor_row(row)
+    out["company"] = job["company"]
+    out["title"] = job["title"]
+    return out
+
+
+@router.get("/tailors")
+def list_tailors(status: str | None = None) -> list[dict[str, Any]]:
+    clauses = ["1=1"]
+    params: list[Any] = []
+    if status:
+        clauses.append("t.status = ?")
+        params.append(status)
+    where = " AND ".join(clauses)
+    with get_db() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT t.*, j.title, j.company, j.url, j.ats
+            FROM tailors t
+            JOIN jobs j ON j.id = t.job_id
+            WHERE {where}
+            ORDER BY t.updated_at DESC
+            """,
+            params,
+        ).fetchall()
+    return [_tailor_row(r) for r in rows]
+
+
+@router.get("/tailors/{job_id}")
+def get_tailor(job_id: int) -> dict[str, Any]:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT t.*, j.title, j.company, j.url, j.ats
+            FROM tailors t
+            JOIN jobs j ON j.id = t.job_id
+            WHERE t.job_id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "tailor not found")
+    return _tailor_row(row)
+
+
+@router.post("/tailors/{job_id}/approve")
+def approve_tailor(job_id: int) -> dict[str, Any]:
+    now = utcnow()
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "tailor not found")
+        conn.execute(
+            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ?",
+            ("approved", now, job_id),
+        )
+        app_row = conn.execute(
+            "SELECT id FROM applications WHERE job_id = ? ORDER BY id DESC LIMIT 1",
+            (job_id,),
+        ).fetchone()
+        if app_row:
+            conn.execute(
+                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ?",
+                ("ready_apply", now, app_row["id"]),
+            )
+        row = conn.execute(
+            """
+            SELECT t.*, j.title, j.company, j.url, j.ats
+            FROM tailors t JOIN jobs j ON j.id = t.job_id
+            WHERE t.job_id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    return _tailor_row(row)
+
+
+@router.post("/tailors/{job_id}/reject")
+def reject_tailor(job_id: int) -> dict[str, Any]:
+    now = utcnow()
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "tailor not found")
+        conn.execute(
+            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ?",
+            ("rejected", now, job_id),
+        )
+        row = conn.execute(
+            """
+            SELECT t.*, j.title, j.company, j.url, j.ats
+            FROM tailors t JOIN jobs j ON j.id = t.job_id
+            WHERE t.job_id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    return _tailor_row(row)
+
+
+@router.get("/tailors/{job_id}/pdf")
+def download_tailor_pdf(job_id: int) -> FileResponse:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT pdf_path, tailored_json FROM tailors WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    if not row or not row["pdf_path"]:
+        raise HTTPException(404, "pdf not found")
+    path = Path(row["pdf_path"])
+    if not path.exists():
+        # regenerate
+        tailored = Profile.model_validate(loads(row["tailored_json"]))
+        from app.tailor.pdf import render_resume_pdf
+
+        render_resume_pdf(tailored, path)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"zapply-job-{job_id}.pdf",
+    )
+
+
+def _apply_row(row: Any) -> dict[str, Any]:
+    item = dict(row)
+    item["filled"] = loads(item.pop("filled_json", None), [])
+    item["missing"] = loads(item.pop("missing_json", None), [])
+    return item
+
+
+def _require_ready_profile(profile: Profile) -> None:
+    readiness = check_readiness(profile)
+    if not readiness["ready"]:
+        raise HTTPException(400, f"Complete profile first: missing {', '.join(readiness['blocking'])}")
+
+
+@router.post("/jobs/{job_id}/fill")
+async def fill_job(job_id: int, headless: bool = Query(default=True)) -> dict[str, Any]:
+    profile = load_profile()
+    _require_ready_profile(profile)
+    try:
+        return await fill_application(job_id, profile, headless=headless)
+    except ApplyBlocked as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Fill failed: {exc}") from exc
+
+
+@router.get("/applies")
+def list_applies() -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT a.*, j.title, j.company, j.ats, j.url
+            FROM applies a JOIN jobs j ON j.id = a.job_id
+            ORDER BY a.updated_at DESC
+            """
+        ).fetchall()
+    return [_apply_row(r) for r in rows]
+
+
+@router.get("/applies/{job_id}")
+def get_apply(job_id: int) -> dict[str, Any]:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT a.*, j.title, j.company, j.ats, j.url
+            FROM applies a JOIN jobs j ON j.id = a.job_id
+            WHERE a.job_id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "apply session not found")
+    return _apply_row(row)
+
+
+@router.post("/applies/{job_id}/answers")
+async def post_apply_answers(job_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    answers = body.get("answers") or {}
+    if not isinstance(answers, dict) or not answers:
+        raise HTTPException(400, "answers object required")
+    updated = answer_missing({str(k): str(v) for k, v in answers.items()}, load_profile())
+    save_profile(updated)
+    # Refill: the answer bank is the only input the next fill reads.
+    try:
+        return await fill_application(job_id, updated, headless=bool(body.get("headless", True)))
+    except ApplyBlocked as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Refill failed: {exc}") from exc
+
+
+@router.post("/applies/{job_id}/submit")
+async def submit_job(job_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    code = str(body.get("approval_code") or "")
+    if not code:
+        raise HTTPException(400, "approval_code required")
+    try:
+        return await submit_application(
+            job_id,
+            load_profile(),
+            approval_code=code,
+            headless=bool(body.get("headless", True)),
+        )
+    except ApplyBlocked as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Submit failed: {exc}") from exc
+
+
+@router.post("/applies/{job_id}/resolve")
+def resolve_apply(job_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    """Human verdict on an 'unconfirmed' or interrupted submission."""
+    if not isinstance(body.get("submitted"), bool):
+        raise HTTPException(400, "submitted (boolean) required")
+    try:
+        result = resolve_unconfirmed(job_id, was_submitted=body["submitted"])
+    except ApplyBlocked as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return result or {"job_id": job_id, "status": "discarded"}
+
+
+@router.get("/applies/{job_id}/screenshot")
+def apply_screenshot(job_id: int) -> FileResponse:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT screenshot_path FROM applies WHERE job_id = ?", (job_id,)
+        ).fetchone()
+    if not row or not row["screenshot_path"]:
+        raise HTTPException(404, "screenshot not found")
+    path = Path(row["screenshot_path"])
+    if not path.exists():
+        raise HTTPException(404, "screenshot file missing")
+    return FileResponse(path, media_type="image/png", filename=f"apply-{job_id}.png")
+
+
+
+class BatchRequest(BaseModel):
+    kind: Literal["fill", "submit"]
+    job_ids: list[int] = Field(min_length=1)
+    # job_id -> approval_code from the reviewed fill session; required for submit.
+    approvals: dict[int, str] = Field(default_factory=dict)
+    headless: bool = True
+
+
+def _batch_runner(request: Request) -> BatchRunner:
+    runner: BatchRunner = request.app.state.batch_runner
+    return runner
+
+
+@router.get("/batches/candidates")
+def batch_candidates(
+    min_score: int = Query(default=60, ge=0, le=100),
+    limit: int = Query(default=25, ge=1, le=200),
+) -> list[dict[str, Any]]:
+    """Scored, supported-ATS jobs that have no apply session yet."""
+    placeholders = ",".join("?" for _ in SUPPORTED_ATS)
+    with get_db() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT j.id, j.company, j.title, j.ats, j.location, m.score
+            FROM jobs j
+            JOIN matches m ON m.job_id = j.id
+            LEFT JOIN applies a ON a.job_id = j.id
+            WHERE m.score >= ? AND a.id IS NULL AND j.ats IN ({placeholders})
+            ORDER BY m.score DESC, j.id
+            LIMIT ?
+            """,
+            (min_score, *SUPPORTED_ATS, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/batches")
+async def start_batch(body: BatchRequest, request: Request) -> dict[str, Any]:
+    settings = get_settings()
+    job_ids = list(dict.fromkeys(body.job_ids))
+    if len(job_ids) > settings.batch_max_jobs:
+        raise HTTPException(400, f"at most {settings.batch_max_jobs} jobs per batch")
+    if body.kind == "submit":
+        absent = [j for j in job_ids if not body.approvals.get(j)]
+        if absent:
+            raise HTTPException(400, f"approval_code required for jobs: {absent}")
+    else:
+        _require_ready_profile(load_profile())
+
+    async def work(job_id: int) -> tuple[str, str | None]:
+        try:
+            if body.kind == "fill":
+                row = await fill_application(job_id, load_profile(), headless=body.headless)
+                return row["status"], row.get("error") or f"{len(row['missing'])} missing"
+            row = await submit_application(
+                job_id, load_profile(), approval_code=body.approvals[job_id], headless=body.headless
+            )
+            return row["status"], row.get("error")
+        except ApplyBlocked as exc:
+            return "skipped", str(exc)
+
+    try:
+        batch = _batch_runner(request).start(body.kind, job_ids, work)
+    except BatchBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return batch.snapshot()
+
+
+@router.get("/batches/current")
+def current_batch(request: Request) -> dict[str, Any]:
+    batch = _batch_runner(request).current
+    return batch.snapshot() if batch else {"state": "idle"}
+
+
+@router.post("/batches/current/cancel")
+async def cancel_batch(request: Request) -> dict[str, Any]:
+    runner = _batch_runner(request)
+    await runner.cancel()
+    return runner.current.snapshot() if runner.current else {"state": "idle"}
