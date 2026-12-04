@@ -20,6 +20,9 @@ RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"hear(?:d)?\s+(?:about|of)|how\s*did\s*you\s*(find|hear)|referral\s*source", re.I), "referral"),
     (re.compile(r"current\s*(company|employer|organi[sz]ation)", re.I), "current_company"),
     (re.compile(r"current\s*(job\s*)?(title|role|position)", re.I), "current_title"),
+    (re.compile(r"when\s+can\s+you\s+start|earliest\s+start|available\s+to\s+start|start\s+date", re.I), "earliest_start"),
+    (re.compile(r"portfolio\s*password|password\s*protected", re.I), "portfolio_password"),
+    (re.compile(r"local\s+office|hybrid|days\s+per\s+week.*office|office\s+three\s+days", re.I), "hybrid_office"),
     (re.compile(r"salary|compensation\s*expect|expected\s*pay|desired\s*pay", re.I), "salary"),
     (re.compile(r"first\s*name|fname|given\s*name", re.I), "personal.first_name"),
     (re.compile(r"last\s*name|lname|surname|family\s*name", re.I), "personal.last_name"),
@@ -40,10 +43,22 @@ RULES: list[tuple[re.Pattern[str], str]] = [
 ]
 
 # Paths whose answer is meaningful even when the label is phrased as a question.
-QUESTION_OK = {"work_auth", "sponsorship", "location", "school", "grad_year", "referral", "salary", "degree"}
+QUESTION_OK = {
+    "work_auth",
+    "sponsorship",
+    "location",
+    "school",
+    "grad_year",
+    "referral",
+    "salary",
+    "degree",
+    "earliest_start",
+    "portfolio_password",
+    "hybrid_office",
+}
 # Profile facts allowed into each control kind. Plain text takes anything; choices are narrower
 # so a city never lands in a yes/no group.
-RADIO_OK = {"work_auth", "sponsorship"}
+RADIO_OK = {"work_auth", "sponsorship", "hybrid_office"}
 SELECT_OK = RADIO_OK | {"school", "grad_year", "referral", "degree", "personal.country", "personal.state"}
 
 QUESTION_START = re.compile(r"^\s*(are|do|does|did|will|would|have|has|can|is|were|was)\b", re.I)
@@ -95,6 +110,14 @@ def profile_fact(profile: Profile, path: str) -> str:
         return _current_job(profile)[0]
     if path == "current_title":
         return _current_job(profile)[1]
+    if path == "earliest_start":
+        return personal.earliest_start
+    if path == "portfolio_password":
+        return personal.portfolio_password or "N/A"
+    if path == "hybrid_office":
+        if personal.open_to_hybrid_office is None:
+            return ""
+        return "Yes" if personal.open_to_hybrid_office else "No"
     if path == "salary":
         return str(profile.preferences.min_salary or "")
     if path == "location":

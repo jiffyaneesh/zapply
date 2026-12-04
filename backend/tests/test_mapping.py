@@ -63,10 +63,12 @@ def test_referral_uses_profile_default(profile: Profile) -> None:
     assert resolve(profile, "Please tell us how you heard about this opportunity.", "select")[0] == "LinkedIn"
 
 
-def test_portfolio_password_does_not_get_the_website(profile: Profile) -> None:
+def test_portfolio_password_uses_default_not_the_website(profile: Profile) -> None:
     profile.personal.website = "https://ada.dev"
-    value, _ = resolve(profile, "Please share your portfolio password if any of your projects are protected.")
-    assert value is None
+    value, source = resolve(
+        profile, "Please share your portfolio password if any of your projects are protected."
+    )
+    assert (value, source) == ("N/A", "portfolio_password")
 
 
 def test_please_state_is_not_the_state_field(profile: Profile) -> None:
