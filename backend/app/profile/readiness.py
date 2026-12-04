@@ -22,6 +22,7 @@ RECOMMENDED_FACTS = [
     ("school", "School (add an education entry)"),
     ("grad_year", "Graduation year (education end date)"),
     ("referral", "Default 'how did you hear about us' answer"),
+    ("personal.earliest_start", "Earliest start date"),
     ("salary", "Minimum salary"),
 ]
 

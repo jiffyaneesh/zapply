@@ -19,6 +19,10 @@ class PersonalInfo(BaseModel):
     current_company: str = ""
     current_title: str = ""
     referral_source: str = ""
+    # Automation defaults for recurring ATS questions.
+    earliest_start: str = ""
+    portfolio_password: str = "N/A"
+    open_to_hybrid_office: bool | None = None
 
 
 class WorkExperience(BaseModel):
