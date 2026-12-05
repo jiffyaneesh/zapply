@@ -20,6 +20,8 @@ from app.db import get_db, loads, dumps, utcnow
 from app.discover.crawl import crawl_all, seed_companies
 from app.llm.router import get_llm
 from app.match.scorer import score_unscored
+from app.profile.defaults import seed_answer_bank
+from app.profile import options as profile_options
 from app.profile.readiness import check_readiness
 from app.profile.schema import Profile, empty_profile
 from app.tailor.engine import parse_resume_text, tailor_for_job
@@ -78,12 +80,30 @@ def get_profile() -> dict[str, Any]:
 
 @router.put("/profile")
 def put_profile(body: Profile) -> dict[str, Any]:
-    return save_profile(body).model_dump()
+    return save_profile(seed_answer_bank(body)).model_dump()
 
 
 @router.get("/profile/readiness")
 def profile_readiness() -> dict[str, Any]:
     return dict(check_readiness(load_profile()))
+
+
+@router.get("/profile/schema")
+def profile_field_schema() -> dict[str, Any]:
+    """Dropdown option lists for the profile editor — single source of truth with options.py."""
+    return {
+        "countries": profile_options.COUNTRIES,
+        "us_states": profile_options.US_STATES,
+        "referral_sources": profile_options.REFERRAL_SOURCES,
+        "degrees": profile_options.DEGREES,
+        "yes_no": profile_options.YES_NO,
+    }
+
+
+@router.post("/profile/seed-defaults")
+def profile_seed_defaults() -> dict[str, Any]:
+    """Re-seed the answer bank from current profile facts without wiping user overrides."""
+    return save_profile(seed_answer_bank(load_profile())).model_dump()
 
 
 @router.post("/profile/parse-resume")
@@ -99,7 +119,15 @@ def profile_parse_resume(body: dict[str, str]) -> dict[str, Any]:
     current = load_profile()
     parsed.preferences = current.preferences
     parsed.answer_bank = current.answer_bank
-    return save_profile(parsed).model_dump()
+    # Keep automation defaults the user already set when the resume parse omits them.
+    parsed.personal.earliest_start = parsed.personal.earliest_start or current.personal.earliest_start
+    parsed.personal.portfolio_password = (
+        parsed.personal.portfolio_password or current.personal.portfolio_password or "N/A"
+    )
+    if parsed.personal.open_to_hybrid_office is None:
+        parsed.personal.open_to_hybrid_office = current.personal.open_to_hybrid_office
+    parsed.personal.referral_source = parsed.personal.referral_source or current.personal.referral_source
+    return save_profile(seed_answer_bank(parsed)).model_dump()
 
 
 @router.post("/discover/seed")
@@ -489,13 +517,43 @@ async def fill_job(job_id: int, headless: bool = Query(default=True)) -> dict[st
     profile = load_profile()
     _require_ready_profile(profile)
     try:
-        return await fill_application(job_id, profile, headless=headless)
+        return await fill_application(job_id, seed_answer_bank(profile), headless=headless)
     except ApplyBlocked as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Fill failed: {exc}") from exc
+
+
+@router.post("/jobs/{job_id}/prep")
+async def prep_job(
+    job_id: int,
+    mode: TailorMode = Query(default="honest"),
+    headless: bool = Query(default=True),
+) -> dict[str, Any]:
+    """One-shot automation: tailor (if possible) then fill. Still never submits."""
+    profile = load_profile()
+    _require_ready_profile(profile)
+    tailor_result: dict[str, Any] | None = None
+    if profile.summary or profile.work_experience or profile.skills:
+        try:
+            tailor_result = create_tailor(job_id, mode=mode)
+            approve_tailor(job_id)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            # Tailor is best-effort; fill can still run with the master resume.
+            tailor_result = {"error": str(exc)[:200]}
+    try:
+        apply_result = await fill_application(job_id, seed_answer_bank(profile), headless=headless)
+    except ApplyBlocked as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Prep failed: {exc}") from exc
+    return {"tailor": tailor_result, "apply": apply_result}
 
 
 @router.get("/applies")
@@ -642,10 +700,15 @@ async def start_batch(body: BatchRequest, request: Request) -> dict[str, Any]:
     async def work(job_id: int) -> tuple[str, str | None]:
         try:
             if body.kind == "fill":
-                row = await fill_application(job_id, load_profile(), headless=body.headless)
+                row = await fill_application(
+                    job_id, seed_answer_bank(load_profile()), headless=body.headless
+                )
                 return row["status"], row.get("error") or f"{len(row['missing'])} missing"
             row = await submit_application(
-                job_id, load_profile(), approval_code=body.approvals[job_id], headless=body.headless
+                job_id,
+                seed_answer_bank(load_profile()),
+                approval_code=body.approvals[job_id],
+                headless=body.headless,
             )
             return row["status"], row.get("error")
         except ApplyBlocked as exc:
