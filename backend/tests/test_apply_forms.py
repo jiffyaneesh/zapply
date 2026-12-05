@@ -52,7 +52,9 @@ def by_label(entries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {e["label"].lower(): e for e in entries}
 
 
-LEVER_ANSWERS = {OFFER_Q: "No", PASSWORD_Q: "N/A", PROJECT_Q: "Redesigned checkout; conversion rose."}
+# Portfolio password is seeded from profile.personal.portfolio_password ("N/A" by default).
+LEVER_ANSWERS = {OFFER_Q: "No", PROJECT_Q: "Redesigned checkout; conversion rose."}
+LEVER_MISSING = set(LEVER_ANSWERS)  # password no longer a gap
 ASHBY_ANSWERS = {OFFICE_Q: "Yes", START_Q: "07/01/2026", ATTEST_Q: "yes"}
 
 
@@ -73,8 +75,9 @@ async def test_lever_fill_resolves_cards_and_reports_only_real_gaps(profile, fix
     referral = next(v for k, v in filled.items() if "heard about" in k)
     assert referral["value"] == "LinkedIn"
 
-    # Only the three questions the profile cannot answer remain, and none is a "Yes"/"No" label.
-    assert set(by_label(result["missing"])) == set(LEVER_ANSWERS)
+    # Only questions the profile cannot answer remain, and none is a bare "Yes"/"No" label.
+    assert set(by_label(result["missing"])) == LEVER_MISSING
+    assert PASSWORD_Q not in by_label(result["missing"])
     assert result["status"] == "needs_input"
     assert result["approval_code"] is None
     offer = by_label(result["missing"])[OFFER_Q]
