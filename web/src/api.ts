@@ -29,25 +29,15 @@ export type Profile = {
     current_company: string
     current_title: string
     referral_source: string
+    earliest_start: string
+    portfolio_password: string
+    open_to_hybrid_office: boolean | null
   }
   headline: string
   summary: string
   skills: string[]
-  work_experience: Array<{
-    company: string
-    title: string
-    start_date: string
-    end_date: string
-    location: string
-    bullets: string[]
-  }>
-  education: Array<{
-    school: string
-    degree: string
-    field: string
-    start_date: string
-    end_date: string
-  }>
+  work_experience: WorkExperience[]
+  education: Education[]
   preferences: {
     titles: string[]
     locations: string[]
@@ -61,6 +51,31 @@ export type Profile = {
   }
   answer_bank: Record<string, string>
   raw_resume_text: string
+}
+
+export type WorkExperience = {
+  company: string
+  title: string
+  start_date: string
+  end_date: string
+  location: string
+  bullets: string[]
+}
+
+export type Education = {
+  school: string
+  degree: string
+  field: string
+  start_date: string
+  end_date: string
+}
+
+export type ProfileSchemaOptions = {
+  countries: string[]
+  us_states: string[]
+  referral_sources: string[]
+  degrees: string[]
+  yes_no: string[]
 }
 
 export type Job = {
@@ -204,6 +219,12 @@ export const api = {
     req<Tailor>(`/tailors/${job_id}/reject`, { method: 'POST' }),
   pdfUrl: (job_id: number) => `${BASE}/tailors/${job_id}/pdf`,
   fill: (job_id: number) => req<ApplySession>(`/jobs/${job_id}/fill`, { method: 'POST' }),
+  prep: (job_id: number, mode: 'off' | 'honest' | 'aggressive' = 'honest') =>
+    req<{ tailor: unknown; apply: ApplySession }>(`/jobs/${job_id}/prep?mode=${mode}`, {
+      method: 'POST',
+    }),
+  profileSchema: () => req<ProfileSchemaOptions>('/profile/schema'),
+  seedDefaults: () => req<Profile>('/profile/seed-defaults', { method: 'POST' }),
   applies: () => req<ApplySession[]>('/applies'),
   answerApply: (job_id: number, answers: Record<string, string>) =>
     req<ApplySession>(`/applies/${job_id}/answers`, {
