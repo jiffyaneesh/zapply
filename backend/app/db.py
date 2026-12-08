@@ -69,6 +69,10 @@ CREATE TABLE IF NOT EXISTS tailors (
   original_json TEXT NOT NULL,
   tailored_json TEXT NOT NULL,
   cover_letter TEXT,
+  cover_letter_needed INTEGER DEFAULT 1,
+  cover_letter_rationale TEXT DEFAULT '',
+  decisions_json TEXT DEFAULT '[]',
+  style_snapshot_json TEXT DEFAULT '{}',
   diff_json TEXT NOT NULL,
   honesty_json TEXT NOT NULL,
   pdf_path TEXT,
@@ -92,12 +96,43 @@ CREATE TABLE IF NOT EXISTS applies (
   FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS ai_traces (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL,
+  job_id INTEGER,
+  stage TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT DEFAULT '',
+  latency_ms INTEGER DEFAULT 0,
+  status TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  rationale TEXT DEFAULT '',
+  details_json TEXT NOT NULL,
+  FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE SET NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company);
 CREATE INDEX IF NOT EXISTS idx_jobs_ats ON jobs(ats);
 CREATE INDEX IF NOT EXISTS idx_matches_score ON matches(score DESC);
 CREATE INDEX IF NOT EXISTS idx_tailors_status ON tailors(status);
 CREATE INDEX IF NOT EXISTS idx_applies_status ON applies(status);
+CREATE INDEX IF NOT EXISTS idx_ai_traces_created ON ai_traces(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_traces_job ON ai_traces(job_id, created_at DESC);
 """
+
+
+def _ensure_migrations(conn: sqlite3.Connection) -> None:
+    """Additively migrate existing SQLite databases created before new columns existed."""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(tailors)").fetchall()}
+    additions = [
+        ("cover_letter_needed", "INTEGER DEFAULT 1"),
+        ("cover_letter_rationale", "TEXT DEFAULT ''"),
+        ("decisions_json", "TEXT DEFAULT '[]'"),
+        ("style_snapshot_json", "TEXT DEFAULT '{}'"),
+    ]
+    for name, col_def in additions:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE tailors ADD COLUMN {name} {col_def}")
 
 
 def utcnow() -> str:
@@ -119,6 +154,7 @@ def init_db(conn: sqlite3.Connection | None = None) -> None:
     conn = conn or connect()
     try:
         conn.executescript(SCHEMA)
+        _ensure_migrations(conn)
         conn.commit()
     finally:
         if own:
