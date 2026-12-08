@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ApplySession, type BatchCandidate, type BatchSnapshot } from './api'
+import AgentOrb, { agentStateFromStatus } from './components/AgentOrb'
 
 const POLL_MS = 2000
 
 type Props = {
   applies: ApplySession[]
-  /** Called when batch progress changes server data (sessions, health counters). */
   onChanged: () => Promise<void>
 }
 
@@ -91,32 +91,48 @@ export default function BatchPanel({ applies, onChanged }: Props) {
     }
   }
 
+  const activeBatch = batch.state === 'idle' ? null : batch
+  const firstPending = isRunning
+    ? activeBatch?.items.find((x) => x.status === 'pending')?.job_id
+    : undefined
+
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
-      <div className="meta" style={{ marginBottom: 8 }}>
-        <strong>Batch</strong>
-        <span className="muted">
-          One job at a time, paced. Fill never submits; submit needs your review and confirmation.
-        </span>
+      <div className="meta" style={{ marginBottom: 10 }}>
+        <strong>Agent batch</strong>
+        <span className="muted">One job at a time. Watch each orb — fill never submits.</span>
       </div>
-      {error && <p className="toast" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {error && <p className="toast danger">{error}</p>}
 
-      {batch.state !== 'idle' && (
+      {activeBatch && (
         <div className="field">
           <label>
-            {batch.kind} batch {batch.id}: {batch.state} ({batch.done}/{batch.total})
-            {batch.abort_reason ? ` — ${batch.abort_reason}` : ''}
+            {activeBatch.kind} · {activeBatch.state} ({activeBatch.done}/{activeBatch.total})
+            {activeBatch.abort_reason ? ` — ${activeBatch.abort_reason}` : ''}
           </label>
-          <ul className="reasons">
-            {batch.items.map((item) => (
-              <li key={item.job_id}>
-                job {item.job_id}: <span className="pill">{item.status}</span>{' '}
-                {item.detail ? <span className="muted">{item.detail}</span> : null}
-              </li>
-            ))}
-          </ul>
+          {isRunning && <div className="working-bar" />}
+          <div className="jobs" style={{ marginTop: 10 }}>
+            {activeBatch.items.map((item) => {
+              const working = firstPending === item.job_id
+              const st = working
+                ? 'working'
+                : agentStateFromStatus(item.status === 'pending' ? 'idle' : item.status)
+              return (
+                <article key={item.job_id} className={`job ${working ? 'working' : ''}`}>
+                  <AgentOrb state={st} label={item.status} />
+                  <div>
+                    <h3>Job {item.job_id}</h3>
+                    <div className="meta">
+                      <span className={`pill ${working ? 'live' : ''}`}>{item.status}</span>
+                      {item.detail && <span>{item.detail}</span>}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
           {isRunning && (
-            <button className="btn" onClick={cancel}>
+            <button className="btn" style={{ marginTop: 10 }} onClick={cancel}>
               Cancel after current job
             </button>
           )}
@@ -124,37 +140,42 @@ export default function BatchPanel({ applies, onChanged }: Props) {
       )}
 
       <div className="field">
-        <label>Fill candidates (scored ≥ 60, supported ATS, not yet filled)</label>
+        <label>Fill candidates (score ≥ 60, not yet filled)</label>
         {candidates.length === 0 && <small className="muted">None. Crawl and score first.</small>}
         {candidates.map((c) => (
-          <label key={c.id} style={{ display: 'block' }}>
+          <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
             <input
               type="checkbox"
               checked={fillPick.has(c.id)}
               onChange={() => setFillPick(toggled(fillPick, c.id))}
-            />{' '}
-            {c.score} · {c.company} — {c.title} <span className="pill">{c.ats}</span>
+            />
+            <span>
+              <strong>{c.score}</strong> · {c.company} — {c.title}{' '}
+              <span className="pill">{c.ats}</span>
+            </span>
           </label>
         ))}
         <button className="btn primary" disabled={isRunning || fillPick.size === 0} onClick={startFill}>
-          Fill {fillPick.size || ''} selected
+          Auto-fill {fillPick.size || ''} selected
         </button>
       </div>
 
       <div className="field">
-        <label>Ready to submit (review each screenshot first)</label>
+        <label>Ready to submit — review screenshots, then confirm</label>
         {readyToSubmit.length === 0 && <small className="muted">No fully answered sessions.</small>}
         {readyToSubmit.map((a) => (
-          <label key={a.job_id} style={{ display: 'block' }}>
+          <label key={a.job_id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
             <input
               type="checkbox"
               checked={submitPick.has(a.job_id)}
               onChange={() => setSubmitPick(toggled(submitPick, a.job_id))}
-            />{' '}
-            {a.company} — {a.title} <span className="pill">{a.ats}</span>{' '}
-            <a href={api.screenshotUrl(a.job_id)} target="_blank" rel="noreferrer">
-              screenshot
-            </a>
+            />
+            <span>
+              {a.company} — {a.title} <span className="pill">{a.ats}</span>{' '}
+              <a href={api.screenshotUrl(a.job_id)} target="_blank" rel="noreferrer">
+                screenshot
+              </a>
+            </span>
           </label>
         ))}
         <button className="btn primary" disabled={isRunning || submitPick.size === 0} onClick={startSubmit}>

@@ -10,6 +10,8 @@ import {
   type Tailor,
 } from './api'
 import BatchPanel from './BatchPanel'
+import AgentOrb, { agentStateFromStatus } from './components/AgentOrb'
+import ProfileEditor from './components/ProfileEditor'
 import './index.css'
 
 type Tab = 'discover' | 'profile' | 'review' | 'apply' | 'tracker'
@@ -31,6 +33,9 @@ const emptyProfile = (): Profile => ({
     current_company: '',
     current_title: '',
     referral_source: '',
+    earliest_start: '',
+    portfolio_password: 'N/A',
+    open_to_hybrid_office: null,
   },
   headline: '',
   summary: '',
@@ -52,35 +57,6 @@ const emptyProfile = (): Profile => ({
   raw_resume_text: '',
 })
 
-type PersonalKey = keyof Profile['personal']
-
-const PERSONAL_FIELDS: Array<{ key: PersonalKey; label: string }> = [
-  { key: 'first_name', label: 'First name' },
-  { key: 'last_name', label: 'Last name' },
-  { key: 'email', label: 'Email' },
-  { key: 'phone', label: 'Phone' },
-  { key: 'city', label: 'City' },
-  { key: 'state', label: 'State / region' },
-  { key: 'country', label: 'Country' },
-  { key: 'linkedin_url', label: 'LinkedIn URL' },
-  { key: 'github_url', label: 'GitHub URL' },
-  { key: 'website', label: 'Website / portfolio' },
-  { key: 'current_company', label: 'Current company' },
-  { key: 'current_title', label: 'Current title' },
-  { key: 'referral_source', label: 'How you usually hear about jobs (e.g. LinkedIn)' },
-]
-
-function csv(v: string[] | undefined) {
-  return (v || []).join(', ')
-}
-
-function parseCsv(v: string) {
-  return v
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
-
 export default function App() {
   const [tab, setTab] = useState<Tab>('discover')
   const [health, setHealth] = useState<Health | null>(null)
@@ -93,11 +69,11 @@ export default function App() {
   const [applies, setAppliesList] = useState<ApplySession[]>([])
   const [selectedApply, setSelectedApply] = useState<ApplySession | null>(null)
   const [answerDraft, setAnswerDraft] = useState<Record<string, string>>({})
-  const [resumePaste, setResumePaste] = useState('')
   const [tailorMode, setTailorMode] = useState<'off' | 'honest' | 'aggressive'>('honest')
   const [q, setQ] = useState('')
   const [minScore, setMinScore] = useState(0)
   const [busy, setBusy] = useState('')
+  const [busyJob, setBusyJob] = useState<number | null>(null)
   const [toast, setToast] = useState('')
 
   const refreshHealth = useCallback(async () => {
@@ -150,8 +126,9 @@ export default function App() {
     })()
   }, [refreshHealth, refreshJobs, refreshApps, refreshTailors, refreshApplies])
 
-  async function run(label: string, fn: () => Promise<unknown>) {
+  async function run(label: string, fn: () => Promise<unknown>, jobId?: number) {
     setBusy(label)
+    setBusyJob(jobId ?? null)
     setToast('')
     try {
       const result = await fn()
@@ -165,14 +142,8 @@ export default function App() {
       setToast(String(e))
     } finally {
       setBusy('')
+      setBusyJob(null)
     }
-  }
-
-  async function saveProfile() {
-    await run('save', async () => {
-      await api.putProfile(profile)
-      return 'Profile saved'
-    })
   }
 
   return (
@@ -183,21 +154,19 @@ export default function App() {
           <span>self-hosted apply agent</span>
         </div>
         <nav className="nav">
-          <button className={tab === 'discover' ? 'active' : ''} onClick={() => setTab('discover')}>
-            Discover
-          </button>
-          <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>
-            Profile
-          </button>
-          <button className={tab === 'review' ? 'active' : ''} onClick={() => setTab('review')}>
-            Review
-          </button>
-          <button className={tab === 'apply' ? 'active' : ''} onClick={() => setTab('apply')}>
-            Apply
-          </button>
-          <button className={tab === 'tracker' ? 'active' : ''} onClick={() => setTab('tracker')}>
-            Tracker
-          </button>
+          {(
+            [
+              ['discover', 'Discover'],
+              ['profile', 'Profile'],
+              ['review', 'Review'],
+              ['apply', 'Apply'],
+              ['tracker', 'Tracker'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
         </nav>
         <div className="sidebar-foot">
           <div>
@@ -220,7 +189,7 @@ export default function App() {
             <div className="header">
               <div>
                 <h1>Discover</h1>
-                <p>Crawl public ATS boards. Score against your profile. Queue what fits.</p>
+                <p>Crawl public boards. Score matches. Prep fills the form automatically — you still approve submit.</p>
               </div>
               <div className="actions">
                 <button
@@ -250,6 +219,33 @@ export default function App() {
               </div>
             </div>
 
+            <div className="stat-row">
+              <div className="stat">
+                <div className="n">{health?.jobs ?? 0}</div>
+                <div className="l">Jobs indexed</div>
+              </div>
+              <div className="stat">
+                <div className="n">{health?.matches ?? 0}</div>
+                <div className="l">Scored</div>
+              </div>
+              <div className="stat">
+                <div className="n">{readiness?.ready ? 'Ready' : 'Setup'}</div>
+                <div className="l">{readiness?.ready ? 'Profile complete' : 'Finish Profile tab'}</div>
+              </div>
+            </div>
+
+            {!readiness?.ready && (
+              <div className="banner bad">
+                <div>
+                  <strong>Profile incomplete</strong>
+                  <span>Missing {readiness?.blocking.join(', ') || 'contact fields'}. Fill Profile before prep/fill.</span>
+                </div>
+                <button className="btn" onClick={() => setTab('profile')}>
+                  Open profile
+                </button>
+              </div>
+            )}
+
             <div className="filters">
               <input
                 placeholder="Search title / company"
@@ -266,7 +262,6 @@ export default function App() {
               <select
                 value={tailorMode}
                 onChange={(e) => setTailorMode(e.target.value as typeof tailorMode)}
-                title="Tailor intensity"
               >
                 <option value="off">Tailor: Off</option>
                 <option value="honest">Tailor: Honest</option>
@@ -279,256 +274,107 @@ export default function App() {
 
             <div className="jobs">
               {jobs.length === 0 && <div className="empty panel">No jobs yet. Crawl boards first.</div>}
-              {jobs.map((job) => (
-                <article key={job.id} className="job">
-                  <div className={`score ${job.verdict || 'null'}`}>
-                    {job.score == null ? '—' : job.score}
-                  </div>
-                  <div>
-                    <h3>{job.title}</h3>
-                    <div className="meta">
-                      <span>{job.company}</span>
-                      <span>{job.location || '—'}</span>
-                      {job.remote && <span className="pill">remote</span>}
-                      <span className="pill">{job.ats}</span>
-                      {job.verdict && <span className="pill">{job.verdict}</span>}
-                    </div>
-                    {job.reasons?.length > 0 && (
-                      <ul className="reasons">
-                        {job.reasons.slice(0, 4).map((r) => (
-                          <li key={r}>{r}</li>
-                        ))}
-                      </ul>
+              {jobs.map((job) => {
+                const working = busyJob === job.id
+                return (
+                  <article key={job.id} className={`job ${working ? 'working' : ''}`}>
+                    {working ? (
+                      <AgentOrb state="working" label={busy} />
+                    ) : (
+                      <div className={`score ${job.verdict || 'null'}`}>
+                        {job.score == null ? '—' : job.score}
+                      </div>
                     )}
-                  </div>
-                  <div className="row-actions actions">
-                    <a className="btn" href={job.url} target="_blank" rel="noreferrer">
-                      Open
-                    </a>
-                    <button
-                      className="btn"
-                      disabled={!!busy}
-                      onClick={() =>
-                        run(`tailor-${job.id}`, async () => {
-                          const t = await api.tailor(job.id, tailorMode)
-                          setTab('review')
-                          setSelectedTailor(t)
-                          return `Tailored ${job.title} (${t.diff?.length || 0} diffs)`
-                        })
-                      }
-                    >
-                      {busy === `tailor-${job.id}` ? 'Tailoring…' : 'Tailor'}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={!!busy}
-                      onClick={() =>
-                        run(`fill-${job.id}`, async () => {
-                          const a = await api.fill(job.id)
-                          setTab('apply')
-                          setSelectedApply(a)
-                          return `Fill ${a.status} · missing ${a.missing?.length || 0}`
-                        })
-                      }
-                    >
-                      {busy === `fill-${job.id}` ? 'Filling…' : 'Fill'}
-                    </button>
-                    <button
-                      className="btn primary"
-                      disabled={!!busy}
-                      onClick={() =>
-                        run('queue', async () => {
-                          await api.queue(job.id)
-                          return `Queued ${job.title} @ ${job.company}`
-                        })
-                      }
-                    >
-                      Queue
-                    </button>
-                  </div>
-                </article>
-              ))}
+                    <div>
+                      <h3>{job.title}</h3>
+                      <div className="meta">
+                        <span>{job.company}</span>
+                        <span>{job.location || '—'}</span>
+                        {job.remote && <span className="pill">remote</span>}
+                        <span className="pill">{job.ats}</span>
+                        {job.verdict && <span className="pill">{job.verdict}</span>}
+                        {working && <span className="pill live">{busy}</span>}
+                      </div>
+                      {working && <div className="working-bar" />}
+                      {job.reasons?.length > 0 && (
+                        <ul className="reasons">
+                          {job.reasons.slice(0, 4).map((r) => (
+                            <li key={r}>{r}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="row-actions actions">
+                      <a className="btn" href={job.url} target="_blank" rel="noreferrer">
+                        Open
+                      </a>
+                      <button
+                        className="btn"
+                        disabled={!!busy}
+                        onClick={() =>
+                          run(
+                            'tailoring',
+                            async () => {
+                              const t = await api.tailor(job.id, tailorMode)
+                              setTab('review')
+                              setSelectedTailor(t)
+                              return `Tailored ${job.title}`
+                            },
+                            job.id,
+                          )
+                        }
+                      >
+                        Tailor
+                      </button>
+                      <button
+                        className="btn primary"
+                        disabled={!!busy || !readiness?.ready}
+                        onClick={() =>
+                          run(
+                            'prepping',
+                            async () => {
+                              const r = await api.prep(job.id, tailorMode)
+                              setTab('apply')
+                              setSelectedApply(r.apply)
+                              return `Prep → ${r.apply.status} · missing ${r.apply.missing?.length || 0}`
+                            },
+                            job.id,
+                          )
+                        }
+                      >
+                        Prep & fill
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
             {toast && <p className="toast">{toast}</p>}
           </>
         )}
 
         {tab === 'profile' && (
-          <>
-            <div className="header">
-              <div>
-                <h1>Profile</h1>
-                <p>Facts for matching and later form fill. No invented experience.</p>
-              </div>
-              <div className="actions">
-                <button className="btn primary" disabled={!!busy} onClick={saveProfile}>
-                  {busy === 'save' ? 'Saving…' : 'Save profile'}
-                </button>
-              </div>
-            </div>
-
-            <div className="panel" style={{ marginBottom: 16 }}>
-              <div className="field">
-                <label>Paste resume text → parse with Gemini/Groq</label>
-                <textarea
-                  value={resumePaste}
-                  onChange={(e) => setResumePaste(e.target.value)}
-                  placeholder="Paste plain-text resume…"
-                />
-              </div>
-              <button
-                className="btn"
-                disabled={!!busy || resumePaste.trim().length < 40}
-                onClick={() =>
-                  run('parse', async () => {
-                    const p = await api.parseResume(resumePaste)
-                    setProfile(p)
-                    setResumePaste('')
-                    return `Parsed resume for ${p.personal.first_name || 'candidate'}`
-                  })
-                }
-              >
-                {busy === 'parse' ? 'Parsing…' : 'Parse into profile'}
-              </button>
-            </div>
-
-            <div className="panel">
-              {readiness && !readiness.ready && (
-                <p className="toast" style={{ color: 'var(--danger)' }}>
-                  Required before any fill: {readiness.blocking.join(', ')}
-                </p>
-              )}
-              {readiness && readiness.ready && readiness.recommended.length > 0 && (
-                <p className="toast">Recommended: {readiness.recommended.join(', ')}</p>
-              )}
-              <div className="grid-2">
-                {PERSONAL_FIELDS.map(({ key, label }) => (
-                  <div className="field" key={key}>
-                    <label>{label}</label>
-                    <input
-                      value={profile.personal[key]}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          personal: { ...profile.personal, [key]: e.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="field">
-                <label>Headline</label>
-                <input
-                  value={profile.headline}
-                  onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>Summary</label>
-                <textarea
-                  value={profile.summary}
-                  onChange={(e) => setProfile({ ...profile, summary: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>Skills (comma-separated)</label>
-                <input
-                  value={csv(profile.skills)}
-                  onChange={(e) => setProfile({ ...profile, skills: parseCsv(e.target.value) })}
-                />
-              </div>
-              <div className="grid-2">
-                <div className="field">
-                  <label>Target titles</label>
-                  <input
-                    value={csv(profile.preferences.titles)}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: { ...profile.preferences, titles: parseCsv(e.target.value) },
-                      })
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label>Preferred locations</label>
-                  <input
-                    value={csv(profile.preferences.locations)}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: { ...profile.preferences, locations: parseCsv(e.target.value) },
-                      })
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label>Include keywords</label>
-                  <input
-                    value={csv(profile.preferences.keywords_include)}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: {
-                          ...profile.preferences,
-                          keywords_include: parseCsv(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label>Exclude keywords</label>
-                  <input
-                    value={csv(profile.preferences.keywords_exclude)}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: {
-                          ...profile.preferences,
-                          keywords_exclude: parseCsv(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid-2">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={profile.preferences.remote_ok}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: { ...profile.preferences, remote_ok: e.target.checked },
-                      })
-                    }
-                  />{' '}
-                  Remote OK
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={profile.preferences.needs_sponsorship}
-                    onChange={(e) =>
-                      setProfile({
-                        ...profile,
-                        preferences: {
-                          ...profile.preferences,
-                          needs_sponsorship: e.target.checked,
-                        },
-                      })
-                    }
-                  />{' '}
-                  Needs sponsorship
-                </label>
-              </div>
-            </div>
-            {toast && <p className="toast">{toast}</p>}
-          </>
+          <ProfileEditor
+            profile={profile}
+            readiness={readiness}
+            busy={busy}
+            onChange={setProfile}
+            onSave={() =>
+              run('save', async () => {
+                const p = await api.putProfile(profile)
+                setProfile(p)
+                return 'Profile saved — answer bank seeded'
+              })
+            }
+            onParse={(text) =>
+              run('parse', async () => {
+                const p = await api.parseResume(text)
+                setProfile(p)
+                return `Parsed resume for ${p.personal.first_name || 'candidate'}`
+              })
+            }
+            toast={toast}
+          />
         )}
 
         {tab === 'review' && (
@@ -536,12 +382,10 @@ export default function App() {
             <div className="header">
               <div>
                 <h1>Review</h1>
-                <p>Diff tailored resume. Approve before apply. Honesty gate blocks invented claims.</p>
+                <p>Approve tailored resumes before fill. Honesty gate blocks invented experience.</p>
               </div>
             </div>
-            {tailors.length === 0 && (
-              <div className="empty panel">No tailored resumes yet. Hit Tailor on a Discover job.</div>
-            )}
+            {tailors.length === 0 && <div className="empty panel">No tailored resumes yet.</div>}
             {tailors.length > 0 && (
               <div className="grid-2">
                 <div className="jobs">
@@ -551,14 +395,11 @@ export default function App() {
                       className="job"
                       style={{
                         cursor: 'pointer',
-                        borderColor:
-                          selectedTailor?.job_id === t.job_id ? 'var(--accent)' : undefined,
+                        borderColor: selectedTailor?.job_id === t.job_id ? 'var(--accent)' : undefined,
                       }}
                       onClick={() => setSelectedTailor(t)}
                     >
-                      <div className={`score ${t.status === 'approved' ? 'strong' : 'possible'}`}>
-                        {t.diff?.length ?? 0}
-                      </div>
+                      <AgentOrb state={agentStateFromStatus(t.status)} label={t.status} />
                       <div>
                         <h3>{t.title}</h3>
                         <div className="meta">
@@ -577,55 +418,36 @@ export default function App() {
                         {selectedTailor.title} @ {selectedTailor.company}
                       </strong>
                       <span className="pill">{selectedTailor.status}</span>
-                      {!selectedTailor.honesty?.ok && (
-                        <span className="pill" style={{ color: 'var(--danger)' }}>
-                          honesty flags
-                        </span>
-                      )}
                     </div>
-                    {selectedTailor.honesty?.flags && selectedTailor.honesty.flags.length > 0 && (
-                      <ul className="reasons">
-                        {selectedTailor.honesty.flags.map((f) => (
-                          <li key={f}>{f}</li>
-                        ))}
-                      </ul>
+                    {!selectedTailor.honesty?.ok && (
+                      <p className="toast danger">Honesty flags: {(selectedTailor.honesty?.flags || []).join(', ')}</p>
                     )}
                     <div className="field">
                       <label>Cover letter</label>
-                      <textarea readOnly value={selectedTailor.cover_letter || ''} />
+                      <textarea value={selectedTailor.cover_letter || ''} readOnly rows={6} />
                     </div>
                     <div className="field">
-                      <label>Diff ({selectedTailor.diff?.length || 0})</label>
-                      <div className="jobs">
-                        {(selectedTailor.diff || []).slice(0, 20).map((d, i) => (
-                          <div key={`${d.path}-${i}`} className="job" style={{ gridTemplateColumns: '1fr' }}>
-                            <div>
-                              <div className="meta">
-                                <span className="pill">{d.path}</span>
-                                {d.company && <span>{d.company}</span>}
-                              </div>
-                              <p style={{ color: 'var(--danger)', margin: '6px 0 0', fontSize: '0.85rem' }}>
-                                − {typeof d.before === 'string' ? d.before : JSON.stringify(d.before)}
-                              </p>
-                              <p style={{ color: 'var(--accent)', margin: '4px 0 0', fontSize: '0.85rem' }}>
-                                + {typeof d.after === 'string' ? d.after : JSON.stringify(d.after)}
-                              </p>
-                            </div>
-                          </div>
+                      <label>Diffs ({selectedTailor.diff?.length || 0})</label>
+                      <ul className="reasons">
+                        {(selectedTailor.diff || []).slice(0, 12).map((d) => (
+                          <li key={d.path}>{d.path}</li>
                         ))}
-                      </div>
+                      </ul>
                     </div>
                     <div className="actions">
-                      <a className="btn" href={api.pdfUrl(selectedTailor.job_id)} target="_blank" rel="noreferrer">
-                        PDF
-                      </a>
+                      {selectedTailor.has_pdf && (
+                        <a className="btn" href={api.pdfUrl(selectedTailor.job_id)} target="_blank" rel="noreferrer">
+                          PDF
+                        </a>
+                      )}
                       <button
                         className="btn primary"
                         disabled={!!busy || selectedTailor.status === 'approved'}
                         onClick={() =>
                           run('approve', async () => {
-                            await api.approveTailor(selectedTailor.job_id)
-                            return `Approved tailor for job ${selectedTailor.job_id}`
+                            const t = await api.approveTailor(selectedTailor.job_id)
+                            setSelectedTailor(t)
+                            return 'Approved'
                           })
                         }
                       >
@@ -637,7 +459,7 @@ export default function App() {
                         onClick={() =>
                           run('reject', async () => {
                             await api.rejectTailor(selectedTailor.job_id)
-                            return `Rejected tailor for job ${selectedTailor.job_id}`
+                            return 'Rejected'
                           })
                         }
                       >
@@ -657,15 +479,12 @@ export default function App() {
             <div className="header">
               <div>
                 <h1>Apply</h1>
-                <p>
-                  Playwright fills the form. Answer gaps once. Submit only with approval code — never
-                  auto.
-                </p>
+                <p>Watch the agent fill. Answer only real gaps. Submit stays human-gated.</p>
               </div>
             </div>
             <BatchPanel applies={applies} onChanged={refreshApplies} />
             {applies.length === 0 && (
-              <div className="empty panel">No fill sessions. Use Fill on a Discover job.</div>
+              <div className="empty panel">No fill sessions. Use Prep & fill on Discover.</div>
             )}
             {applies.length > 0 && (
               <div className="grid-2">
@@ -673,33 +492,22 @@ export default function App() {
                   {applies.map((a) => (
                     <article
                       key={a.job_id}
-                      className="job"
+                      className={`job ${busyJob === a.job_id ? 'working' : ''}`}
                       style={{
                         cursor: 'pointer',
-                        borderColor:
-                          selectedApply?.job_id === a.job_id ? 'var(--accent)' : undefined,
+                        borderColor: selectedApply?.job_id === a.job_id ? 'var(--accent)' : undefined,
                       }}
                       onClick={() => {
                         setSelectedApply(a)
                         setAnswerDraft({})
                       }}
                     >
-                      <div
-                        className={`score ${
-                          a.status === 'submitted'
-                            ? 'strong'
-                            : a.status === 'failed'
-                              ? 'skip'
-                              : 'possible'
-                        }`}
-                      >
-                        {a.missing?.length ?? 0}
-                      </div>
+                      <AgentOrb state={agentStateFromStatus(a.status)} label={a.status} />
                       <div>
                         <h3>{a.title}</h3>
                         <div className="meta">
                           <span>{a.company}</span>
-                          <span className="pill">{a.status}</span>
+                          <span className={`pill ${a.status === 'ready_submit' ? 'live' : ''}`}>{a.status}</span>
                           <span className="pill">{a.ats}</span>
                         </div>
                       </div>
@@ -714,11 +522,7 @@ export default function App() {
                       </strong>
                       <span className="pill">{selectedApply.status}</span>
                     </div>
-                    {selectedApply.error && (
-                      <p className="toast" style={{ color: 'var(--danger)' }}>
-                        {selectedApply.error}
-                      </p>
-                    )}
+                    {selectedApply.error && <p className="toast danger">{selectedApply.error}</p>}
                     {selectedApply.approval_code && selectedApply.status === 'ready_submit' && (
                       <p className="toast">
                         approval_code: <code>{selectedApply.approval_code}</code>
@@ -729,29 +533,24 @@ export default function App() {
                       <ul className="reasons">
                         {(selectedApply.filled || []).slice(0, 12).map((f) => (
                           <li key={`${f.name}-${f.label}`}>
-                            {f.label || f.name}: {String(f.value ?? '')}{' '}
-                            <span className="pill">{f.source}</span>
+                            {f.label || f.name}: {String(f.value ?? '')}
                           </li>
                         ))}
                       </ul>
                     </div>
                     {(selectedApply.missing || []).length > 0 && (
                       <div className="field">
-                        <label>Missing required</label>
+                        <label>Still needs you</label>
                         {(selectedApply.missing || []).map((m) => {
                           const key = (m.label || m.name || '').toLowerCase()
                           return (
                             <div key={key} className="field">
                               <label>{m.label || m.name}</label>
-                              {m.draft && (
-                                <small className="muted">AI draft (review before saving)</small>
-                              )}
+                              {m.draft && <small className="muted">AI draft — review before saving</small>}
                               {m.options && m.options.length > 0 ? (
                                 <select
                                   value={answerDraft[key] ?? ''}
-                                  onChange={(e) =>
-                                    setAnswerDraft({ ...answerDraft, [key]: e.target.value })
-                                  }
+                                  onChange={(e) => setAnswerDraft({ ...answerDraft, [key]: e.target.value })}
                                 >
                                   <option value="">Choose…</option>
                                   {m.options.map((option) => (
@@ -763,10 +562,8 @@ export default function App() {
                               ) : (
                                 <input
                                   value={answerDraft[key] ?? m.draft ?? ''}
-                                  onChange={(e) =>
-                                    setAnswerDraft({ ...answerDraft, [key]: e.target.value })
-                                  }
-                                  placeholder="Answer once — saved to answer bank"
+                                  onChange={(e) => setAnswerDraft({ ...answerDraft, [key]: e.target.value })}
+                                  placeholder="Saved to answer bank"
                                 />
                               )}
                               {m.reason && <small className="muted">{m.reason}</small>}
@@ -777,18 +574,22 @@ export default function App() {
                           className="btn primary"
                           disabled={!!busy}
                           onClick={() =>
-                            run('answers', async () => {
-                              const answers: Record<string, string> = {}
-                              for (const m of selectedApply.missing || []) {
-                                const key = (m.label || m.name || '').toLowerCase()
-                                const value = (answerDraft[key] ?? m.draft ?? '').trim()
-                                if (value) answers[key] = value
-                              }
-                              const a = await api.answerApply(selectedApply.job_id, answers)
-                              setSelectedApply(a)
-                              setAnswerDraft({})
-                              return `Refill → ${a.status}`
-                            })
+                            run(
+                              'answering',
+                              async () => {
+                                const answers: Record<string, string> = {}
+                                for (const m of selectedApply.missing || []) {
+                                  const key = (m.label || m.name || '').toLowerCase()
+                                  const value = (answerDraft[key] ?? m.draft ?? '').trim()
+                                  if (value) answers[key] = value
+                                }
+                                const a = await api.answerApply(selectedApply.job_id, answers)
+                                setSelectedApply(a)
+                                setAnswerDraft({})
+                                return `Refill → ${a.status}`
+                              },
+                              selectedApply.job_id,
+                            )
                           }
                         >
                           Save answers + refill
@@ -797,10 +598,7 @@ export default function App() {
                     )}
                     {['unconfirmed', 'submitting'].includes(selectedApply.status) && (
                       <div className="field">
-                        <label>
-                          Result unknown. Check the employer site or your email, then record what
-                          happened.
-                        </label>
+                        <label>Result unknown — check employer site, then record it</label>
                         <div className="actions">
                           <button
                             className="btn"
@@ -821,7 +619,7 @@ export default function App() {
                               run('resolve', async () => {
                                 await api.resolveApply(selectedApply.job_id, false)
                                 setSelectedApply(null)
-                                return 'Discarded; you can fill again'
+                                return 'Discarded'
                               })
                             }
                           >
@@ -831,12 +629,7 @@ export default function App() {
                       </div>
                     )}
                     <div className="actions" style={{ marginTop: 12 }}>
-                      <a
-                        className="btn"
-                        href={api.screenshotUrl(selectedApply.job_id)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
+                      <a className="btn" href={api.screenshotUrl(selectedApply.job_id)} target="_blank" rel="noreferrer">
                         Screenshot
                       </a>
                       <a className="btn" href={selectedApply.url} target="_blank" rel="noreferrer">
@@ -844,23 +637,23 @@ export default function App() {
                       </a>
                       <button
                         className="btn primary"
-                        disabled={
-                          !!busy ||
-                          selectedApply.status !== 'ready_submit' ||
-                          !selectedApply.approval_code
-                        }
+                        disabled={!!busy || selectedApply.status !== 'ready_submit' || !selectedApply.approval_code}
                         onClick={() =>
-                          run('submit', async () => {
-                            const code = selectedApply.approval_code
-                            if (!code) throw new Error('missing approval_code')
-                            const ok = window.confirm(
-                              `Submit real application for ${selectedApply.company}?\nCode: ${code}`,
-                            )
-                            if (!ok) return 'Submit cancelled'
-                            const a = await api.submitApply(selectedApply.job_id, code)
-                            setSelectedApply(a)
-                            return `Submit → ${a.status}`
-                          })
+                          run(
+                            'submitting',
+                            async () => {
+                              const code = selectedApply.approval_code
+                              if (!code) throw new Error('missing approval_code')
+                              const ok = window.confirm(
+                                `Submit real application for ${selectedApply.company}?\nCode: ${code}`,
+                              )
+                              if (!ok) return 'Submit cancelled'
+                              const a = await api.submitApply(selectedApply.job_id, code)
+                              setSelectedApply(a)
+                              return `Submit → ${a.status}`
+                            },
+                            selectedApply.job_id,
+                          )
                         }
                       >
                         Submit (gated)
@@ -879,18 +672,19 @@ export default function App() {
             <div className="header">
               <div>
                 <h1>Tracker</h1>
-                <p>Application statuses across queue / tailor / fill / submit.</p>
+                <p>Queue → tailor → fill → submit across every role.</p>
               </div>
             </div>
             <div className="jobs">
               {apps.length === 0 && <div className="empty panel">Nothing queued yet.</div>}
               {apps.map((a) => (
                 <article key={a.id} className="job">
-                  <div className="score possible">{a.status}</div>
+                  <AgentOrb state={agentStateFromStatus(a.status)} label={a.status} />
                   <div>
                     <h3>{a.title}</h3>
                     <div className="meta">
                       <span>{a.company}</span>
+                      <span className="pill">{a.status}</span>
                       <span className="pill">{a.ats}</span>
                     </div>
                   </div>
