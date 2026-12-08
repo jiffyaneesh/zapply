@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -54,6 +56,36 @@ class Preferences(BaseModel):
     min_match_score: int = 60
 
 
+class WritingStyle(BaseModel):
+    """User-defined voice & rules for cover letters and open-ended ATS answers."""
+
+    cover_letter_policy: Literal["auto", "always", "never"] = "auto"
+    tone: str = "Direct, crisp, technical"
+    length: Literal["short", "medium", "detailed"] = "short"
+    structure: str = "Hook -> 2 concrete proof points -> Why this team -> Clean close"
+    themes: list[str] = Field(default_factory=list)
+    avoid_phrases: list[str] = Field(
+        default_factory=lambda: ["passionate about", "thrilled to apply", "synergy", "hit the ground running"]
+    )
+    custom_instructions: str = ""
+    sample_letter: str = ""
+
+
+class CvStyle(BaseModel):
+    """User-defined visual layout and bullet-writing rules for tailored CVs."""
+
+    template: Literal["modern", "classic", "compact", "executive"] = "modern"
+    font: Literal["helvetica", "times", "courier"] = "helvetica"
+    accent_color: Literal["slate", "blue", "teal", "charcoal"] = "slate"
+    density: Literal["compact", "balanced", "spacious"] = "balanced"
+    bullet_style: str = "Action verb + measurable outcome + tech stack"
+    max_bullets_per_role: int = Field(default=4, ge=1, le=10)
+    section_order: list[str] = Field(
+        default_factory=lambda: ["summary", "experience", "skills", "education"]
+    )
+    custom_instructions: str = ""
+
+
 class Profile(BaseModel):
     personal: PersonalInfo = Field(default_factory=PersonalInfo)
     headline: str = ""
@@ -62,6 +94,8 @@ class Profile(BaseModel):
     work_experience: list[WorkExperience] = Field(default_factory=list)
     education: list[Education] = Field(default_factory=list)
     preferences: Preferences = Field(default_factory=Preferences)
+    writing_style: WritingStyle = Field(default_factory=WritingStyle)
+    cv_style: CvStyle = Field(default_factory=CvStyle)
     answer_bank: dict[str, str] = Field(default_factory=dict)
     raw_resume_text: str = ""
 
