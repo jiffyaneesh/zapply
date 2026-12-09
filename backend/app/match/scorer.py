@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from app.db import dumps, get_db, utcnow
 from app.llm.router import get_llm
 from app.profile.schema import Profile
+from app.trace import record_trace
 
 
 def hard_filter(job: dict[str, Any], profile: Profile) -> tuple[bool, list[str]]:
@@ -84,14 +86,35 @@ def heuristic_score(job: dict[str, Any], profile: Profile) -> dict[str, Any]:
 
 
 def score_job(job: dict[str, Any], profile: Profile, *, use_llm: bool = True) -> dict[str, Any]:
+    job_id = int(job["id"]) if job.get("id") is not None else None
     ok, soft = hard_filter(job, profile)
     if not ok:
+        record_trace(
+            job_id=job_id,
+            stage="score",
+            provider="rule",
+            model="hard_filter",
+            status="ok",
+            summary=f"Scored 0 (skip) via hard filter for {job.get('company') or 'role'}",
+            rationale="; ".join(soft),
+            details={"score": 0, "verdict": "skip", "reasons": soft},
+        )
         return {"score": 0, "verdict": "skip", "reasons": soft, "engine": "hard_filter"}
 
     if not use_llm:
         result = heuristic_score(job, profile)
         if soft:
             result["reasons"] = soft + result["reasons"]
+        record_trace(
+            job_id=job_id,
+            stage="score",
+            provider="heuristic",
+            model="rule_score",
+            status="ok",
+            summary=f"Scored {result['score']}% ({result['verdict']}) via heuristic",
+            rationale="; ".join(result["reasons"]),
+            details=result,
+        )
         return result
 
     llm = get_llm()
@@ -99,6 +122,16 @@ def score_job(job: dict[str, Any], profile: Profile, *, use_llm: bool = True) ->
         result = heuristic_score(job, profile)
         if soft:
             result["reasons"] = soft + result["reasons"]
+        record_trace(
+            job_id=job_id,
+            stage="score",
+            provider="heuristic",
+            model="rule_score",
+            status="fallback",
+            summary=f"Scored {result['score']}% ({result['verdict']}) via heuristic (no LLM keys)",
+            rationale="; ".join(result["reasons"]),
+            details=result,
+        )
         return result
 
     system = (
@@ -128,10 +161,9 @@ def score_job(job: dict[str, Any], profile: Profile, *, use_llm: bool = True) ->
             "description": (job.get("description") or "")[:4000],
         },
     }
-    import json
 
     try:
-        data = llm.complete_json(system, json.dumps(user), smart=False)
+        data, meta = llm.complete_json_traced(system, json.dumps(user), smart=False)
         score = int(data.get("score", 0))
         score = max(0, min(100, score))
         verdict = str(data.get("verdict", "skip")).lower()
@@ -143,10 +175,31 @@ def score_job(job: dict[str, Any], profile: Profile, *, use_llm: bool = True) ->
         reasons = [str(r) for r in reasons][:5]
         if soft:
             reasons = soft + reasons
-        return {"score": score, "verdict": verdict, "reasons": reasons, "engine": "llm"}
+        record_trace(
+            job_id=job_id,
+            stage="score",
+            provider=meta.provider,
+            model=meta.model,
+            latency_ms=meta.latency_ms,
+            status="fallback" if meta.fallback_from else "ok",
+            summary=f"Scored {score}% ({verdict}) for {job.get('company') or 'role'} — {job.get('title') or ''}".strip(),
+            rationale="; ".join(reasons),
+            details={"score": score, "verdict": verdict, "reasons": reasons, "fallback_from": meta.fallback_from},
+        )
+        return {"score": score, "verdict": verdict, "reasons": reasons, "engine": meta.provider}
     except Exception as exc:
         result = heuristic_score(job, profile)
         result["reasons"] = [f"llm fallback: {exc}", *result["reasons"]]
+        record_trace(
+            job_id=job_id,
+            stage="score",
+            provider="heuristic",
+            model="rule_score",
+            status="fallback",
+            summary=f"Scored {result['score']}% ({result['verdict']}) after LLM error",
+            rationale=f"LLM error: {type(exc).__name__}: {str(exc)[:160]}",
+            details=result,
+        )
         return result
 
 
