@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.db import dumps, get_db, loads, utcnow
 from app.profile.schema import Profile
 from app.tailor.pdf import render_resume_pdf
+from app.trace import record_trace
 
 
 def _artifact_dir(job_id: int) -> Path:
@@ -155,6 +156,38 @@ async def fill_application(job_id: int, profile: Profile, *, headless: bool = Tr
         job=job,
         headless=headless,
     )
+    filled_fields = result.get("filled") or []
+    missing_fields = result.get("missing") or []
+    draft_count = sum(1 for m in missing_fields if m.get("source") == "ai_draft")
+    record_trace(
+        job_id=job_id,
+        stage="fill",
+        provider="rule",
+        model="playwright_ats",
+        status="error" if result["status"] == "failed" else "ok",
+        summary=(
+            f"Filled {len(filled_fields)} field(s), {len(missing_fields)} missing "
+            f"({draft_count} AI draft(s)) -> {result['status']}"
+        ),
+        rationale=(
+            result.get("error")
+            or (
+                "All required fields resolved; approval code minted for human-gated submit."
+                if result["status"] == "ready_submit"
+                else "Paused before submit so human can answer or verify remaining fields."
+            )
+        ),
+        details={
+            "status": result["status"],
+            "filled_summary": [
+                {"label": f.get("label") or f.get("name"), "source": f.get("source")}
+                for f in filled_fields[:20]
+            ],
+            "missing_labels": [m.get("label") or m.get("name") for m in missing_fields[:12]],
+            "used_tailored_resume": pdf.name != "resume.pdf",
+            "included_cover_letter": bool(cover.strip()),
+        },
+    )
     return _save_apply(job_id, result)
 
 
@@ -202,6 +235,16 @@ async def submit_application(
         "error": result.get("error"),
         "apply_url": apply_url,
     }
+    record_trace(
+        job_id=job_id,
+        stage="submit",
+        provider="rule",
+        model="human_gated_submit",
+        status="ok" if result["status"] == "submitted" else "flagged" if result["status"] == "unconfirmed" else "error",
+        summary=f"Submit attempt -> {result['status']}",
+        rationale=result.get("error") or "Employer confirmation detected after human-approved click.",
+        details={"final_url": result.get("final_url"), "status": result["status"]},
+    )
     return _save_apply(job_id, saved)
 
 
