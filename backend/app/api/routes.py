@@ -18,13 +18,15 @@ from app.apply.runner import (
 from app.config import get_settings
 from app.db import get_db, loads, dumps, utcnow
 from app.discover.crawl import crawl_all, seed_companies
-from app.llm.router import get_llm
+from app.llm.router import get_llm, get_llm_settings_public, update_llm_settings
 from app.match.scorer import score_unscored
 from app.profile.defaults import seed_answer_bank
 from app.profile import options as profile_options
 from app.profile.readiness import check_readiness
 from app.profile.schema import Profile, empty_profile
 from app.tailor.engine import parse_resume_text, tailor_for_job
+from app.tailor.pdf import preview_pdf_path, render_resume_pdf, tailor_pdf_path
+from app.trace import list_traces, record_trace
 
 SUPPORTED_ATS = ("greenhouse", "lever", "ashby")
 
@@ -97,7 +99,116 @@ def profile_field_schema() -> dict[str, Any]:
         "referral_sources": profile_options.REFERRAL_SOURCES,
         "degrees": profile_options.DEGREES,
         "yes_no": profile_options.YES_NO,
+        "cover_letter_policies": profile_options.COVER_LETTER_POLICIES,
+        "writing_tones": profile_options.WRITING_TONES,
+        "letter_lengths": profile_options.LETTER_LENGTHS,
+        "cv_templates": profile_options.CV_TEMPLATES,
+        "cv_fonts": profile_options.CV_FONTS,
+        "cv_accents": profile_options.CV_ACCENTS,
+        "cv_densities": profile_options.CV_DENSITIES,
+        "cv_sections": profile_options.CV_SECTIONS,
     }
+
+
+@router.get("/profile/preview-pdf")
+def profile_preview_pdf() -> FileResponse:
+    """Render the current master profile using the user's chosen CV style."""
+    profile = load_profile()
+    dest = preview_pdf_path()
+    render_resume_pdf(profile, dest)
+    return FileResponse(dest, media_type="application/pdf", filename="zapply-master-cv-preview.pdf")
+
+
+class LlmSettingsUpdate(BaseModel):
+    groq_api_key: str | None = None
+    gemini_api_key: str | None = None
+    groq_model: str | None = None
+    gemini_model: str | None = None
+    clear_groq: bool = False
+    clear_gemini: bool = False
+
+
+class LlmTestRequest(BaseModel):
+    provider: Literal["groq", "gemini", "both"] = "both"
+
+
+@router.get("/settings/llm")
+def get_llm_settings() -> dict[str, Any]:
+    return get_llm_settings_public()
+
+
+@router.put("/settings/llm")
+def put_llm_settings(body: LlmSettingsUpdate) -> dict[str, Any]:
+    updated = update_llm_settings(
+        groq_api_key=body.groq_api_key,
+        gemini_api_key=body.gemini_api_key,
+        groq_model=body.groq_model,
+        gemini_model=body.gemini_model,
+        clear_groq=body.clear_groq,
+        clear_gemini=body.clear_gemini,
+    )
+    record_trace(
+        stage="settings",
+        provider="system",
+        status="ok",
+        summary=(
+            f"Updated LLM config (Groq: {'on' if updated['groq'] else 'off'} [{updated['groq_model']}], "
+            f"Gemini: {'on' if updated['gemini'] else 'off'} [{updated['gemini_model']}])"
+        ),
+        rationale="Saved API keys/models locally and reloaded router immediately.",
+        details={
+            "groq": updated["groq"],
+            "gemini": updated["gemini"],
+            "groq_model": updated["groq_model"],
+            "gemini_model": updated["gemini_model"],
+        },
+    )
+    return updated
+
+
+@router.post("/settings/llm/test")
+def test_llm_settings(body: LlmTestRequest | None = None) -> dict[str, Any]:
+    req = body or LlmTestRequest()
+    llm = get_llm()
+    targets: list[Literal["groq", "gemini"]] = (
+        ["groq", "gemini"] if req.provider == "both" else [req.provider]
+    )
+    results: dict[str, Any] = {}
+    for target in targets:
+        res = llm.test_provider(target)
+        results[target] = res
+        record_trace(
+            stage="llm_test",
+            provider=target,
+            model=res["model"],
+            latency_ms=res["latency_ms"],
+            status="ok" if res["ok"] else "error",
+            summary=(
+                f"{target.title()} ({res['model']}) responded in {res['latency_ms']}ms"
+                if res["ok"]
+                else f"{target.title()} ({res['model']}) connection test failed"
+            ),
+            rationale=res.get("error") or "Verified JSON completion round-trip.",
+            details=res,
+        )
+    return {"results": results, "llm": get_llm_settings_public()}
+
+
+@router.get("/traces")
+def get_traces(
+    job_id: int | None = Query(default=None),
+    stage: str | None = Query(default=None),
+    limit: int = Query(default=60, ge=1, le=200),
+) -> list[dict[str, Any]]:
+    return list_traces(job_id=job_id, stage=stage, limit=limit)
+
+
+@router.get("/jobs/{job_id}/traces")
+def get_job_traces(
+    job_id: int,
+    limit: int = Query(default=60, ge=1, le=200),
+) -> list[dict[str, Any]]:
+    return list_traces(job_id=job_id, limit=limit)
 
 
 @router.post("/profile/seed-defaults")
@@ -115,9 +226,11 @@ def profile_parse_resume(body: dict[str, str]) -> dict[str, Any]:
         parsed = parse_resume_text(text)
     except Exception as exc:
         raise HTTPException(502, f"Parse failed: {exc}") from exc
-    # Keep existing prefs / answer_bank
+    # Keep existing prefs / writing_style / cv_style / answer_bank
     current = load_profile()
     parsed.preferences = current.preferences
+    parsed.writing_style = current.writing_style
+    parsed.cv_style = current.cv_style
     parsed.answer_bank = current.answer_bank
     # Keep automation defaults the user already set when the resume parse omits them.
     parsed.personal.earliest_start = parsed.personal.earliest_start or current.personal.earliest_start
@@ -305,6 +418,10 @@ def _tailor_row(row: Any) -> dict[str, Any]:
     item["tailored"] = loads(item.pop("tailored_json", None), {})
     item["diff"] = loads(item.pop("diff_json", None), [])
     item["honesty"] = loads(item.pop("honesty_json", None), {})
+    item["decisions"] = loads(item.pop("decisions_json", None), [])
+    item["style_snapshot"] = loads(item.pop("style_snapshot_json", None), {})
+    item["cover_letter_needed"] = bool(item.get("cover_letter_needed", 1))
+    item["cover_letter_rationale"] = item.get("cover_letter_rationale") or ""
     item["has_pdf"] = bool(item.get("pdf_path") and Path(item["pdf_path"]).exists())
     return item
 
@@ -333,14 +450,19 @@ def create_tailor(
             """
             INSERT INTO tailors (
               job_id, mode, status, original_json, tailored_json, cover_letter,
+              cover_letter_needed, cover_letter_rationale, decisions_json, style_snapshot_json,
               diff_json, honesty_json, pdf_path, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(job_id) DO UPDATE SET
               mode = excluded.mode,
               status = excluded.status,
               original_json = excluded.original_json,
               tailored_json = excluded.tailored_json,
               cover_letter = excluded.cover_letter,
+              cover_letter_needed = excluded.cover_letter_needed,
+              cover_letter_rationale = excluded.cover_letter_rationale,
+              decisions_json = excluded.decisions_json,
+              style_snapshot_json = excluded.style_snapshot_json,
               diff_json = excluded.diff_json,
               honesty_json = excluded.honesty_json,
               pdf_path = excluded.pdf_path,
@@ -353,6 +475,10 @@ def create_tailor(
                 dumps(result["original"]),
                 dumps(result["tailored"]),
                 result["cover_letter"],
+                1 if result.get("cover_letter_needed") else 0,
+                result.get("cover_letter_rationale") or "",
+                dumps(result.get("decisions") or []),
+                dumps(result.get("style_snapshot") or {}),
                 dumps(result["diff"]),
                 dumps(result["honesty"]),
                 result["pdf_path"],
@@ -383,6 +509,70 @@ def create_tailor(
     out["company"] = job["company"]
     out["title"] = job["title"]
     return out
+
+
+class TailorUpdateBody(BaseModel):
+    cover_letter: str | None = None
+    rerender_pdf: bool = False
+
+
+@router.put("/tailors/{job_id}")
+def update_tailor(job_id: int, body: TailorUpdateBody) -> dict[str, Any]:
+    """Save user edits to the tailored cover letter and/or re-render PDF with latest CV style."""
+    now = utcnow()
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "tailor not found")
+        cover = row["cover_letter"] if body.cover_letter is None else body.cover_letter
+        cover_needed = 1 if (cover or "").strip() else 0
+        pdf_path_str = row["pdf_path"]
+        tailored_json = row["tailored_json"]
+        if body.rerender_pdf:
+            master = load_profile()
+            tailored = Profile.model_validate(loads(tailored_json))
+            tailored = tailored.model_copy(
+                update={"cv_style": master.cv_style, "personal": master.personal}
+            )
+            dest = Path(pdf_path_str) if pdf_path_str else tailor_pdf_path(job_id)
+            render_resume_pdf(tailored, dest)
+            pdf_path_str = str(dest)
+            tailored_json = dumps(tailored.model_dump())
+            record_trace(
+                job_id=job_id,
+                stage="pdf_render",
+                provider="human",
+                model=f"fpdf2/{master.cv_style.template}",
+                status="ok",
+                summary=f"Re-rendered PDF using {master.cv_style.template} template ({master.cv_style.font})",
+                rationale="User requested PDF refresh with updated CV style.",
+            )
+        conn.execute(
+            """
+            UPDATE tailors
+            SET cover_letter = ?, cover_letter_needed = ?, tailored_json = ?, pdf_path = ?, updated_at = ?
+            WHERE job_id = ?
+            """,
+            (cover, cover_needed, tailored_json, pdf_path_str, now, job_id),
+        )
+        updated = conn.execute(
+            """
+            SELECT t.*, j.title, j.company, j.url, j.ats
+            FROM tailors t JOIN jobs j ON j.id = t.job_id
+            WHERE t.job_id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+    if body.cover_letter is not None:
+        record_trace(
+            job_id=job_id,
+            stage="human_review",
+            provider="human",
+            status="ok",
+            summary="Edited tailored cover letter manually",
+            rationale=f"Cover letter length now {len((body.cover_letter or '').strip())} chars.",
+        )
+    return _tailor_row(updated)
 
 
 @router.get("/tailors")
@@ -452,6 +642,14 @@ def approve_tailor(job_id: int) -> dict[str, Any]:
             """,
             (job_id,),
         ).fetchone()
+    record_trace(
+        job_id=job_id,
+        stage="human_review",
+        provider="human",
+        status="ok",
+        summary=f"Approved tailored resume for {row['company']} — {row['title']}",
+        rationale="Human approved tailored CV & cover letter for application fill.",
+    )
     return _tailor_row(row)
 
 
@@ -474,6 +672,14 @@ def reject_tailor(job_id: int) -> dict[str, Any]:
             """,
             (job_id,),
         ).fetchone()
+    record_trace(
+        job_id=job_id,
+        stage="human_review",
+        provider="human",
+        status="flagged",
+        summary=f"Rejected tailored resume for {row['company']} — {row['title']}",
+        rationale="Human rejected tailored draft.",
+    )
     return _tailor_row(row)
 
 
