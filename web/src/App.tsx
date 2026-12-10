@@ -4,6 +4,7 @@ import BatchPanel from './BatchPanel'
 import ProfileEditor from './components/ProfileEditor'
 import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
 import { AgentTimeline } from './workbench/AgentTimeline'
+import { CommandPalette } from './workbench/CommandPalette'
 import { FirstRunChecklist } from './workbench/FirstRunChecklist'
 import { FocusPane } from './workbench/FocusPane'
 import { NavRail } from './workbench/NavRail'
@@ -17,6 +18,7 @@ export default function App() {
   const { isDark, toggleTheme } = useTheme()
   const [view, setView] = useState<NavView>('workbench')
   const [mobileFocusOpen, setMobileFocusOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   const handleCrawl = useCallback(
     () =>
@@ -67,7 +69,7 @@ export default function App() {
   )
 
   useEffect(() => {
-    if (view !== 'workbench' || wb.visibleJobs.length === 0) return
+    if (paletteOpen || view !== 'workbench' || wb.visibleJobs.length === 0) return
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement)?.tagName
@@ -96,14 +98,33 @@ export default function App() {
       } else if (key === 't' && wb.selectedJob && !wb.busy) {
         e.preventDefault()
         void handleTailor(wb.selectedJob)
+      } else if (key === 'a' && wb.selectedJob && !wb.busy) {
+        const t = wb.tailorsByJobId.get(wb.selectedJob.id)
+        if (t && t.status === 'needs_review') {
+          e.preventDefault()
+          void wb.run(
+            'approve',
+            async () => {
+              await api.approveTailor(wb.selectedJob!.id)
+              return 'Tailor approved'
+            },
+            wb.selectedJob.id,
+          )
+        }
       } else if (key === 'x' && wb.selectedJob && !wb.busy) {
         e.preventDefault()
         wb.handlePass(wb.selectedJob)
+      } else if (key === ']' ) {
+        e.preventDefault()
+        wb.setTimelineOpen((o) => !o)
+      } else if (wb.selectedJob && ['1', '2', '3', '4', '5'].includes(key)) {
+        const segs = ['match', 'fill', 'resume', 'letter', 'trace'] as const
+        wb.setRoleSegment(wb.selectedJob.id, segs[Number(key) - 1])
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, wb, handlePrep, handleTailor])
+  }, [paletteOpen, view, wb, handlePrep, handleTailor])
 
   const attentionCount =
     wb.applies.filter((a) => ['needs_input', 'ready_submit', 'unconfirmed'].includes(a.status)).length +
@@ -271,7 +292,7 @@ export default function App() {
         profileAttention={profileAttention}
         timelineOpen={wb.timelineOpen}
         onToggleTimeline={() => wb.setTimelineOpen((o) => !o)}
-        onOpenPalette={() => {}}
+        onOpenPalette={() => setPaletteOpen(true)}
         isDark={isDark}
         onToggleTheme={toggleTheme}
         isActive={wb.isJobActive}
@@ -471,6 +492,36 @@ export default function App() {
           </main>
         )}
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        jobs={wb.visibleJobs}
+        selectedJob={wb.selectedJob}
+        canApproveTailor={selectedTailor?.status === 'needs_review'}
+        isDark={isDark}
+        onSelectJob={(job) => {
+          wb.setSelectedJobId(job.id)
+          setView('workbench')
+          setMobileFocusOpen(true)
+        }}
+        onSelectSegment={(seg) => {
+          if (wb.selectedJob) wb.setRoleSegment(wb.selectedJob.id, seg)
+          setView('workbench')
+        }}
+        onNavigate={(next) => {
+          setView(next)
+          setMobileFocusOpen(false)
+        }}
+        onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
+        onTailor={() => wb.selectedJob && void handleTailor(wb.selectedJob)}
+        onApproveTailor={handleApproveTailor}
+        onPass={() => wb.selectedJob && wb.handlePass(wb.selectedJob)}
+        onCrawl={() => void handleCrawl()}
+        onScore={() => void handleScore()}
+        onToggleTimeline={() => wb.setTimelineOpen((o) => !o)}
+        onToggleTheme={toggleTheme}
+      />
 
       <ToastStack
         toasts={wb.toasts}
