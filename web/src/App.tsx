@@ -21,7 +21,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const openMobileFocus = useCallback(() => {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
-      openMobileFocus()
+      setMobileFocusOpen(true)
     }
   }, [])
 
