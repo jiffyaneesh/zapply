@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ExternalLink, Layers, Play, Send, Square } from 'lucide-react'
 import { api, type ApplySession, type BatchCandidate, type BatchSnapshot } from './api'
 import AgentOrb, { agentStateFromStatus } from './components/AgentOrb'
 
@@ -97,33 +98,53 @@ export default function BatchPanel({ applies, onChanged }: Props) {
     : undefined
 
   return (
-    <div className="panel" style={{ marginBottom: 16 }}>
-      <div className="meta" style={{ marginBottom: 10 }}>
-        <strong>Agent batch</strong>
-        <span className="muted">One job at a time. Watch each orb — fill never submits.</span>
+    <section className="section">
+      <div className="section-head">
+        <div>
+          <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Layers size={15} />
+            Agent batch
+          </h2>
+          <p className="section-sub">Runs sequentially, one job at a time. Fill never submits without review.</p>
+        </div>
+        {isRunning && (
+          <button className="btn sm danger" onClick={cancel}>
+            <Square size={13} />
+            Cancel after current
+          </button>
+        )}
       </div>
-      {error && <p className="toast danger">{error}</p>}
+
+      {error && (
+        <div className="banner bad" style={{ marginBottom: '0.85rem' }}>
+          <div className="banner-body">
+            <span>{error}</span>
+          </div>
+        </div>
+      )}
 
       {activeBatch && (
-        <div className="field">
+        <div className="field" style={{ marginBottom: '1rem' }}>
           <label>
             {activeBatch.kind} · {activeBatch.state} ({activeBatch.done}/{activeBatch.total})
             {activeBatch.abort_reason ? ` — ${activeBatch.abort_reason}` : ''}
           </label>
-          {isRunning && <div className="working-bar" />}
-          <div className="jobs" style={{ marginTop: 10 }}>
+          {isRunning && <div className="working-track" />}
+          <div className="row-list" style={{ marginTop: '0.5rem' }}>
             {activeBatch.items.map((item) => {
               const working = firstPending === item.job_id
               const st = working
                 ? 'working'
                 : agentStateFromStatus(item.status === 'pending' ? 'idle' : item.status)
               return (
-                <article key={item.job_id} className={`job ${working ? 'working' : ''}`}>
+                <article key={item.job_id} className={`row-card ${working ? 'working' : ''}`}>
                   <AgentOrb state={st} label={item.status} />
                   <div>
-                    <h3>Job {item.job_id}</h3>
-                    <div className="meta">
-                      <span className={`pill ${working ? 'live' : ''}`}>{item.status}</span>
+                    <h3 className="row-title">Job #{item.job_id}</h3>
+                    <div className="row-meta">
+                      <span className={`tag ${working ? 'tag-blue' : st === 'done' ? 'tag-green' : st === 'fail' ? 'tag-red' : ''}`}>
+                        {item.status}
+                      </span>
                       {item.detail && <span>{item.detail}</span>}
                     </div>
                   </div>
@@ -131,57 +152,78 @@ export default function BatchPanel({ applies, onChanged }: Props) {
               )
             })}
           </div>
-          {isRunning && (
-            <button className="btn" style={{ marginTop: 10 }} onClick={cancel}>
-              Cancel after current job
-            </button>
-          )}
         </div>
       )}
 
-      <div className="field">
-        <label>Fill candidates (score ≥ 60, not yet filled)</label>
-        {candidates.length === 0 && <small className="muted">None. Crawl and score first.</small>}
-        {candidates.map((c) => (
-          <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-            <input
-              type="checkbox"
-              checked={fillPick.has(c.id)}
-              onChange={() => setFillPick(toggled(fillPick, c.id))}
-            />
-            <span>
-              <strong>{c.score}</strong> · {c.company} — {c.title}{' '}
-              <span className="pill">{c.ats}</span>
-            </span>
-          </label>
-        ))}
-        <button className="btn primary" disabled={isRunning || fillPick.size === 0} onClick={startFill}>
-          Auto-fill {fillPick.size || ''} selected
-        </button>
-      </div>
+      <div className="grid-2">
+        <div className="field">
+          <label>Fill candidates (score ≥ 60, not yet filled)</label>
+          {candidates.length === 0 ? (
+            <span className="field-help">None available. Crawl and score boards first.</span>
+          ) : (
+            <div className="pick-list">
+              {candidates.map((c) => (
+                <label key={c.id} className="pick-row">
+                  <input
+                    type="checkbox"
+                    checked={fillPick.has(c.id)}
+                    onChange={() => setFillPick(toggled(fillPick, c.id))}
+                  />
+                  <span className="pick-score">{c.score}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {c.company} — {c.title}
+                  </span>
+                  <span className="tag tag-teal">{c.ats}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          <div>
+            <button className="btn sm primary" disabled={isRunning || fillPick.size === 0} onClick={startFill}>
+              <Play size={13} />
+              Auto-fill {fillPick.size || ''} selected
+            </button>
+          </div>
+        </div>
 
-      <div className="field">
-        <label>Ready to submit — review screenshots, then confirm</label>
-        {readyToSubmit.length === 0 && <small className="muted">No fully answered sessions.</small>}
-        {readyToSubmit.map((a) => (
-          <label key={a.job_id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-            <input
-              type="checkbox"
-              checked={submitPick.has(a.job_id)}
-              onChange={() => setSubmitPick(toggled(submitPick, a.job_id))}
-            />
-            <span>
-              {a.company} — {a.title} <span className="pill">{a.ats}</span>{' '}
-              <a href={api.screenshotUrl(a.job_id)} target="_blank" rel="noreferrer">
-                screenshot
-              </a>
-            </span>
-          </label>
-        ))}
-        <button className="btn primary" disabled={isRunning || submitPick.size === 0} onClick={startSubmit}>
-          Submit {submitPick.size || ''} reviewed
-        </button>
+        <div className="field">
+          <label>Ready to submit — review screenshots first</label>
+          {readyToSubmit.length === 0 ? (
+            <span className="field-help">No fully answered sessions ready yet.</span>
+          ) : (
+            <div className="pick-list">
+              {readyToSubmit.map((a) => (
+                <label key={a.job_id} className="pick-row">
+                  <input
+                    type="checkbox"
+                    checked={submitPick.has(a.job_id)}
+                    onChange={() => setSubmitPick(toggled(submitPick, a.job_id))}
+                  />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {a.company} — {a.title}
+                  </span>
+                  <span className="tag tag-teal">{a.ats}</span>
+                  <a
+                    href={api.screenshotUrl(a.job_id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.75rem' }}
+                  >
+                    Shot <ExternalLink size={11} />
+                  </a>
+                </label>
+              ))}
+            </div>
+          )}
+          <div>
+            <button className="btn sm primary" disabled={isRunning || submitPick.size === 0} onClick={startSubmit}>
+              <Send size={13} />
+              Submit {submitPick.size || ''} reviewed
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   )
 }
