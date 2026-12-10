@@ -10,6 +10,7 @@ import { ResumeSection } from './ResumeSection'
 import { SegmentControl } from './SegmentControl'
 import { StageTrack } from './StageTrack'
 import { SubmitGate } from './SubmitGate'
+import { TraceSection } from './TraceSection'
 import type { RoleSegment } from './types'
 
 type Props = {
@@ -149,7 +150,7 @@ export function FocusPane({
               />
             )}
             {segment === 'trace' && (
-              <EmptyState sentence="Decision trail loads next." />
+              <TraceSection jobId={job.id} refreshSignal={traces.length} />
             )}
           </motion.div>
         </AnimatePresence>
