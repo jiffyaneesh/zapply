@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { RefreshCw, Search, SlidersHorizontal, Sparkles } from 'lucide-react'
 import type { Application, ApplySession, Job, Readiness, Tailor, TraceEntry } from '../api'
@@ -39,6 +39,7 @@ type Props = {
   onShowPassedToggle: () => void
   onCrawl: () => void
   onScore: () => void
+  checklist?: ReactNode
 }
 
 export function QueuePane({
@@ -71,6 +72,7 @@ export function QueuePane({
   onShowPassedToggle,
   onCrawl,
   onScore,
+  checklist,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -178,6 +180,8 @@ export function QueuePane({
           <span>J/K move · Enter open</span>
         </div>
       </div>
+
+      {checklist}
 
       <div className="wb-queue-scroll" ref={scrollRef} role="listbox" aria-label="Roles">
         {jobs.length === 0 ? (

@@ -4,6 +4,7 @@ import BatchPanel from './BatchPanel'
 import ProfileEditor from './components/ProfileEditor'
 import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
 import { AgentTimeline } from './workbench/AgentTimeline'
+import { FirstRunChecklist } from './workbench/FirstRunChecklist'
 import { FocusPane } from './workbench/FocusPane'
 import { NavRail } from './workbench/NavRail'
 import { QueuePane } from './workbench/QueuePane'
@@ -312,6 +313,23 @@ export default function App() {
               onShowPassedToggle={() => wb.setShowPassed((s) => !s)}
               onCrawl={() => void handleCrawl()}
               onScore={() => void handleScore()}
+              checklist={
+                <FirstRunChecklist
+                  health={wb.health}
+                  readiness={wb.readiness}
+                  busy={wb.busy}
+                  onSaveKey={async (provider, key) => {
+                    await wb.run('key', async () => {
+                      await api.putLlmSettings(
+                        provider === 'groq' ? { groq_api_key: key } : { gemini_api_key: key },
+                      )
+                      return `${provider === 'groq' ? 'Groq' : 'Gemini'} key saved`
+                    })
+                  }}
+                  onOpenProfile={() => setView('profile')}
+                  onCrawl={() => void handleCrawl()}
+                />
+              }
             />
 
             <main className="wb-focus wb-focus-desktop" aria-label="Role focus">
