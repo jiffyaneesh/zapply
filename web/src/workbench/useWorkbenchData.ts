@@ -228,6 +228,14 @@ export function useWorkbenchData() {
 
   const isJobActive = Boolean(busy) || batch.state === 'running'
 
+  useEffect(() => {
+    if (!isJobActive) return
+    const timer = window.setInterval(() => {
+      void refreshTraces()
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [isJobActive, refreshTraces])
+
   return {
     booted,
     health,

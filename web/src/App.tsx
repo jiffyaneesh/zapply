@@ -3,7 +3,7 @@ import { api, type Job } from './api'
 import BatchPanel from './BatchPanel'
 import ProfileEditor from './components/ProfileEditor'
 import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
-import { EmptyState } from './workbench/EmptyState'
+import { AgentTimeline } from './workbench/AgentTimeline'
 import { FocusPane } from './workbench/FocusPane'
 import { NavRail } from './workbench/NavRail'
 import { QueuePane } from './workbench/QueuePane'
@@ -344,12 +344,17 @@ export default function App() {
 
             {wb.timelineOpen && (
               <aside className="wb-timeline-pane wb-timeline-desktop" aria-label="Agent timeline">
-                <div className="wb-timeline-head">
-                  <strong>Agent timeline</strong>
-                </div>
-                <div className="wb-timeline-body">
-                  <EmptyState sentence={`${wb.traces.length} trace events recorded.`} />
-                </div>
+                <AgentTimeline
+                  traces={wb.traces}
+                  activeJobId={wb.busyJobId}
+                  selectedJobId={wb.selectedJob?.id ?? null}
+                  isActive={wb.isJobActive}
+                  onSelectJob={(jobId) => {
+                    wb.setSelectedJobId(jobId)
+                    wb.setRoleSegment(jobId, 'trace')
+                  }}
+                  onCollapse={() => wb.setTimelineOpen(false)}
+                />
               </aside>
             )}
 
@@ -402,12 +407,18 @@ export default function App() {
 
         {view === 'timeline' && (
           <main className="wb-timeline-pane mobile-tab" aria-label="Agent timeline">
-            <div className="wb-timeline-head">
-              <strong>Agent timeline</strong>
-            </div>
-            <div className="wb-timeline-body">
-              <EmptyState sentence={`${wb.traces.length} trace events recorded.`} />
-            </div>
+            <AgentTimeline
+              traces={wb.traces}
+              activeJobId={wb.busyJobId}
+              selectedJobId={wb.selectedJob?.id ?? null}
+              isActive={wb.isJobActive}
+              onSelectJob={(jobId) => {
+                wb.setSelectedJobId(jobId)
+                wb.setRoleSegment(jobId, 'trace')
+                setView('workbench')
+                setMobileFocusOpen(true)
+              }}
+            />
           </main>
         )}
 
