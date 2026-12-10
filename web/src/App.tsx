@@ -174,6 +174,48 @@ export default function App() {
     [wb],
   )
 
+  const handleApproveTailor = useCallback(() => {
+    if (!wb.selectedJob) return
+    const jobId = wb.selectedJob.id
+    void wb.run(
+      'approve',
+      async () => {
+        await api.approveTailor(jobId)
+        return 'Tailor approved'
+      },
+      jobId,
+    )
+  }, [wb])
+
+  const handleRejectTailor = useCallback(() => {
+    if (!wb.selectedJob) return
+    const jobId = wb.selectedJob.id
+    void wb.run(
+      'reject',
+      async () => {
+        await api.rejectTailor(jobId)
+        return 'Tailor rejected'
+      },
+      jobId,
+    )
+  }, [wb])
+
+  const handleSaveLetter = useCallback(
+    async (text: string) => {
+      if (!wb.selectedJob) return
+      const jobId = wb.selectedJob.id
+      await wb.run(
+        'save',
+        async () => {
+          await api.updateTailor(jobId, { cover_letter: text })
+          return 'Cover letter saved'
+        },
+        jobId,
+      )
+    },
+    [wb],
+  )
+
   const handlePrimaryAction = useCallback(() => {
     if (!wb.selectedJob || !selectedStage) return
     if (selectedStage.primaryAction === 'submit') {
@@ -280,12 +322,16 @@ export default function App() {
                 onSegmentChange={(seg) => wb.selectedJob && wb.setRoleSegment(wb.selectedJob.id, seg)}
                 tailor={selectedTailor}
                 applySession={selectedApply}
+                profile={wb.profile}
                 readiness={wb.readiness}
                 traces={selectedTraces}
                 busy={wb.busy}
                 working={Boolean(wb.selectedJob && wb.busyJobId === wb.selectedJob.id)}
                 onPrimaryAction={handlePrimaryAction}
                 onTailor={() => wb.selectedJob && void handleTailor(wb.selectedJob)}
+                onApproveTailor={handleApproveTailor}
+                onRejectTailor={handleRejectTailor}
+                onSaveLetter={handleSaveLetter}
                 onPass={() => wb.selectedJob && wb.handlePass(wb.selectedJob)}
                 onScore={() => void handleScore()}
                 onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
@@ -316,12 +362,16 @@ export default function App() {
                   onSegmentChange={(seg) => wb.selectedJob && wb.setRoleSegment(wb.selectedJob.id, seg)}
                   tailor={selectedTailor}
                   applySession={selectedApply}
+                  profile={wb.profile}
                   readiness={wb.readiness}
                   traces={selectedTraces}
                   busy={wb.busy}
                   working={Boolean(wb.selectedJob && wb.busyJobId === wb.selectedJob.id)}
                   onPrimaryAction={handlePrimaryAction}
                   onTailor={() => wb.selectedJob && void handleTailor(wb.selectedJob)}
+                  onApproveTailor={handleApproveTailor}
+                  onRejectTailor={handleRejectTailor}
+                  onSaveLetter={handleSaveLetter}
                   onPass={() => {
                     if (wb.selectedJob) wb.handlePass(wb.selectedJob)
                     setMobileFocusOpen(false)

@@ -1,10 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import type { ApplySession, Job, Readiness, Tailor, TraceEntry } from '../api'
+import type { ApplySession, Job, Profile, Readiness, Tailor, TraceEntry } from '../api'
 import type { StageSnapshot } from '../ui'
 import { EmptyState } from './EmptyState'
 import { FillPlanSection } from './FillPlanSection'
 import { FocusHeader } from './FocusHeader'
+import { LetterSection } from './LetterSection'
 import { MatchSection } from './MatchSection'
+import { ResumeSection } from './ResumeSection'
 import { SegmentControl } from './SegmentControl'
 import { StageTrack } from './StageTrack'
 import { SubmitGate } from './SubmitGate'
@@ -17,12 +19,16 @@ type Props = {
   onSegmentChange: (seg: RoleSegment) => void
   tailor?: Tailor
   applySession?: ApplySession
+  profile: Profile
   readiness: Readiness | null
   traces: TraceEntry[]
   busy: string
   working: boolean
   onPrimaryAction: () => void
   onTailor: () => void
+  onApproveTailor: () => void
+  onRejectTailor: () => void
+  onSaveLetter: (text: string) => Promise<void>
   onPass: () => void
   onScore: () => void
   onPrep: () => void
@@ -40,12 +46,16 @@ export function FocusPane({
   onSegmentChange,
   tailor,
   applySession,
+  profile,
   readiness,
   traces,
   busy,
   working,
   onPrimaryAction,
   onTailor,
+  onApproveTailor,
+  onRejectTailor,
+  onSaveLetter,
   onPass,
   onScore,
   onPrep,
@@ -120,8 +130,26 @@ export function FocusPane({
                 }
               />
             )}
-            {segment !== 'match' && segment !== 'fill' && (
-              <EmptyState sentence={`${segment} section loads next.`} />
+            {segment === 'resume' && (
+              <ResumeSection
+                tailor={tailor}
+                baseProfile={profile}
+                busy={busy}
+                onTailor={onTailor}
+                onApprove={onApproveTailor}
+                onReject={onRejectTailor}
+              />
+            )}
+            {segment === 'letter' && (
+              <LetterSection
+                tailor={tailor}
+                busy={busy}
+                onTailor={onTailor}
+                onSaveLetter={onSaveLetter}
+              />
+            )}
+            {segment === 'trace' && (
+              <EmptyState sentence="Decision trail loads next." />
             )}
           </motion.div>
         </AnimatePresence>
