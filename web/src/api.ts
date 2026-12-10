@@ -12,6 +12,28 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
+export type WritingStyle = {
+  cover_letter_policy: 'auto' | 'always' | 'never'
+  tone: string
+  length: 'short' | 'medium' | 'detailed'
+  structure: string
+  themes: string[]
+  avoid_phrases: string[]
+  custom_instructions: string
+  sample_letter: string
+}
+
+export type CvStyle = {
+  template: 'modern' | 'classic' | 'compact' | 'executive'
+  font: 'helvetica' | 'times' | 'courier'
+  accent_color: 'slate' | 'blue' | 'teal' | 'charcoal'
+  density: 'compact' | 'balanced' | 'spacious'
+  bullet_style: string
+  max_bullets_per_role: number
+  section_order: string[]
+  custom_instructions: string
+}
+
 export type Profile = {
   personal: {
     first_name: string
@@ -49,6 +71,8 @@ export type Profile = {
     keywords_exclude: string[]
     min_match_score: number
   }
+  writing_style: WritingStyle
+  cv_style: CvStyle
   answer_bank: Record<string, string>
   raw_resume_text: string
 }
@@ -76,6 +100,49 @@ export type ProfileSchemaOptions = {
   referral_sources: string[]
   degrees: string[]
   yes_no: string[]
+  cover_letter_policies?: Array<{ value: 'auto' | 'always' | 'never'; label: string }>
+  writing_tones?: string[]
+  letter_lengths?: Array<{ value: 'short' | 'medium' | 'detailed'; label: string }>
+  cv_templates?: Array<{ value: 'modern' | 'classic' | 'compact' | 'executive'; label: string; blurb: string }>
+  cv_fonts?: Array<{ value: 'helvetica' | 'times' | 'courier'; label: string }>
+  cv_accents?: Array<{ value: 'slate' | 'blue' | 'teal' | 'charcoal'; label: string; hex: string }>
+  cv_densities?: Array<{ value: 'compact' | 'balanced' | 'spacious'; label: string }>
+  cv_sections?: string[]
+}
+
+export type LlmSettings = {
+  groq: boolean
+  gemini: boolean
+  groq_model: string
+  gemini_model: string
+  groq_masked: string
+  gemini_masked: string
+  groq_models: string[]
+  gemini_models: string[]
+}
+
+export type LlmTestResult = {
+  provider: 'groq' | 'gemini'
+  model: string
+  ok: boolean
+  latency_ms: number
+  error: string | null
+}
+
+export type TraceEntry = {
+  id: number
+  created_at: string
+  job_id: number | null
+  company?: string | null
+  job_title?: string | null
+  stage: string
+  provider: string
+  model: string
+  latency_ms: number
+  status: string
+  summary: string
+  rationale: string
+  details: Record<string, unknown>
 }
 
 export type Job = {
@@ -170,6 +237,13 @@ export type TailorDiff = {
   before?: unknown
   after?: unknown
   company?: string
+  reason?: string
+}
+
+export type TailorDecision = {
+  target: string
+  action: string
+  reason: string
 }
 
 export type Tailor = {
@@ -182,6 +256,13 @@ export type Tailor = {
   url: string
   ats: string
   cover_letter: string
+  cover_letter_needed: boolean
+  cover_letter_rationale: string
+  decisions: TailorDecision[]
+  style_snapshot?: {
+    cv_style?: Record<string, unknown>
+    writing_style?: Record<string, unknown>
+  }
   diff: TailorDiff[]
   honesty: { ok: boolean; flags?: string[]; fallback?: string }
   has_pdf: boolean
@@ -217,7 +298,33 @@ export const api = {
     req<Tailor>(`/tailors/${job_id}/approve`, { method: 'POST' }),
   rejectTailor: (job_id: number) =>
     req<Tailor>(`/tailors/${job_id}/reject`, { method: 'POST' }),
+  updateTailor: (job_id: number, body: { cover_letter?: string; rerender_pdf?: boolean }) =>
+    req<Tailor>(`/tailors/${job_id}`, { method: 'PUT', body: JSON.stringify(body) }),
   pdfUrl: (job_id: number) => `${BASE}/tailors/${job_id}/pdf`,
+  previewPdfUrl: () => `${BASE}/profile/preview-pdf`,
+  getLlmSettings: () => req<LlmSettings>('/settings/llm'),
+  putLlmSettings: (body: {
+    groq_api_key?: string
+    gemini_api_key?: string
+    groq_model?: string
+    gemini_model?: string
+    clear_groq?: boolean
+    clear_gemini?: boolean
+  }) => req<LlmSettings>('/settings/llm', { method: 'PUT', body: JSON.stringify(body) }),
+  testLlmSettings: (provider: 'groq' | 'gemini' | 'both' = 'both') =>
+    req<{ results: Partial<Record<'groq' | 'gemini', LlmTestResult>>; llm: LlmSettings }>(
+      '/settings/llm/test',
+      { method: 'POST', body: JSON.stringify({ provider }) },
+    ),
+  traces: (params: { job_id?: number; stage?: string; limit?: number } = {}) => {
+    const sp = new URLSearchParams()
+    if (params.job_id != null) sp.set('job_id', String(params.job_id))
+    if (params.stage) sp.set('stage', params.stage)
+    if (params.limit) sp.set('limit', String(params.limit))
+    const qs = sp.toString()
+    return req<TraceEntry[]>(`/traces${qs ? `?${qs}` : ''}`)
+  },
+  jobTraces: (job_id: number) => req<TraceEntry[]>(`/jobs/${job_id}/traces`),
   fill: (job_id: number) => req<ApplySession>(`/jobs/${job_id}/fill`, { method: 'POST' }),
   prep: (job_id: number, mode: 'off' | 'honest' | 'aggressive' = 'honest') =>
     req<{ tailor: unknown; apply: ApplySession }>(`/jobs/${job_id}/prep?mode=${mode}`, {
