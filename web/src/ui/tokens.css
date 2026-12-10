@@ -1,0 +1,109 @@
+/* Zapply Design System v2 — Tokens (§2, §3, §4, §7) */
+
+:root {
+  color-scheme: light;
+
+  /* Core palette — Light (§2) */
+  --paper: #F5F4EF;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-raised: #FFFFFF;
+  --ink: #14201A;
+  --ink-2: #5B6B62;
+  --ink-3: #94A097;
+  --line: rgba(20, 32, 26, 0.08);
+  --line-strong: rgba(20, 32, 26, 0.16);
+  --inner-highlight: rgba(255, 255, 255, 0.75);
+
+  /* Accent & Status (§2) */
+  --forest: #1F6B4A;
+  --forest-soft: #E3F1EA;
+  --forest-ink: #FFFFFF;
+  --amber: #B7791F;
+  --amber-soft: rgba(183, 121, 31, 0.12);
+  --red: #B3413A;
+  --red-soft: rgba(179, 65, 58, 0.08);
+  --slate: #6B7A8F;
+  --slate-soft: rgba(107, 122, 143, 0.12);
+  --green-diff: rgba(31, 107, 74, 0.08);
+
+  /* Typography (§3) */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-doc: 'Newsreader', Georgia, 'Times New Roman', serif;
+
+  --text-12: 12px;
+  --text-13: 13px;
+  --text-15: 15px;
+  --text-17: 17px;
+  --text-22: 22px;
+  --text-28: 28px;
+
+  /* Space — 4px grid (§4) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Shape & Glass (§4) */
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+  --glass-blur: blur(24px) saturate(1.4);
+  --glass-ring: inset 0 1px 0 var(--inner-highlight), 0 0 0 1px var(--line);
+
+  /* Layout (§5) */
+  --rail-w: 64px;
+  --queue-w: 340px;
+  --timeline-w: 300px;
+  --row-h: 64px;
+  --mobile-bar-h: 60px;
+
+  /* Motion (§7) */
+  --dur-press: 120ms;
+  --dur-focus: 220ms;
+  --dur-ring: 300ms;
+  --dur-stage: 360ms;
+  --dur-thread: 1600ms;
+  --ease-press: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-focus: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-stage: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #0E1210;
+  --surface: #161B18;
+  --surface-raised: #1D2420;
+  --ink: #EDF2EE;
+  --ink-2: #9AAAA0;
+  --ink-3: #5F6E65;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --inner-highlight: rgba(255, 255, 255, 0.05);
+
+  --forest: #5FD39A;
+  --forest-soft: #1B2D24;
+  --forest-ink: #0E1210;
+  --amber: #E3B25A;
+  --amber-soft: rgba(227, 178, 90, 0.14);
+  --red: #E8786F;
+  --red-soft: rgba(232, 120, 111, 0.12);
+  --slate: #8A98AB;
+  --slate-soft: rgba(138, 152, 171, 0.14);
+  --green-diff: rgba(95, 211, 154, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme='dark'] {
+    --dur-press: 0ms;
+    --dur-focus: 0ms;
+    --dur-ring: 0ms;
+    --dur-stage: 0ms;
+  }
+}
