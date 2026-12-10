@@ -7,6 +7,7 @@ import { FocusHeader } from './FocusHeader'
 import { MatchSection } from './MatchSection'
 import { SegmentControl } from './SegmentControl'
 import { StageTrack } from './StageTrack'
+import { SubmitGate } from './SubmitGate'
 import type { RoleSegment } from './types'
 
 type Props = {
@@ -27,6 +28,7 @@ type Props = {
   onPrep: () => void
   onSaveAnswers: (answers: Record<string, string>, prevCount: number) => Promise<void>
   onResolveApply: (submitted: boolean) => void
+  onSubmitApply: (approvalCode: string) => void
   onOpenProfile: () => void
   onCloseMobile?: () => void
 }
@@ -49,6 +51,7 @@ export function FocusPane({
   onPrep,
   onSaveAnswers,
   onResolveApply,
+  onSubmitApply,
   onOpenProfile,
   onCloseMobile,
 }: Props) {
@@ -108,6 +111,13 @@ export function FocusPane({
                 onSaveAnswers={onSaveAnswers}
                 onResolve={onResolveApply}
                 onOpenProfile={onOpenProfile}
+                submitGate={
+                  <SubmitGate
+                    applySession={applySession}
+                    busy={busy}
+                    onSubmit={onSubmitApply}
+                  />
+                }
               />
             )}
             {segment !== 'match' && segment !== 'fill' && (

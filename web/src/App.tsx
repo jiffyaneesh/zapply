@@ -158,6 +158,22 @@ export default function App() {
     [wb],
   )
 
+  const handleSubmitApply = useCallback(
+    (approvalCode: string) => {
+      if (!wb.selectedJob) return
+      const jobId = wb.selectedJob.id
+      void wb.run(
+        'submit',
+        async () => {
+          const updated = await api.submitApply(jobId, approvalCode)
+          return `Submitted application: ${updated.status}`
+        },
+        jobId,
+      )
+    },
+    [wb],
+  )
+
   const handlePrimaryAction = useCallback(() => {
     if (!wb.selectedJob || !selectedStage) return
     if (selectedStage.primaryAction === 'submit') {
@@ -275,6 +291,7 @@ export default function App() {
                 onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
                 onSaveAnswers={handleSaveAnswers}
                 onResolveApply={handleResolveApply}
+                onSubmitApply={handleSubmitApply}
                 onOpenProfile={() => setView('profile')}
               />
             </main>
@@ -313,6 +330,7 @@ export default function App() {
                   onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
                   onSaveAnswers={handleSaveAnswers}
                   onResolveApply={handleResolveApply}
+                  onSubmitApply={handleSubmitApply}
                   onOpenProfile={() => {
                     setMobileFocusOpen(false)
                     setView('profile')
