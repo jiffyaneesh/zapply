@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Job } from './api'
 import BatchPanel from './BatchPanel'
 import ProfileEditor from './components/ProfileEditor'
-import { Sheet, ToastStack, useTheme } from './ui'
+import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
 import { EmptyState } from './workbench/EmptyState'
+import { FocusHeader } from './workbench/FocusHeader'
 import { NavRail } from './workbench/NavRail'
 import { QueuePane } from './workbench/QueuePane'
 import type { NavView } from './workbench/types'
@@ -108,6 +109,42 @@ export default function App() {
     wb.tailors.filter((t) => t.status === 'needs_review').length
   const profileAttention = wb.readiness && !wb.readiness.ready ? wb.readiness.blocking.length : 0
 
+  const selectedTailor = wb.selectedJob ? wb.tailorsByJobId.get(wb.selectedJob.id) : undefined
+  const selectedApply = wb.selectedJob ? wb.appliesByJobId.get(wb.selectedJob.id) : undefined
+  const selectedApp = wb.selectedJob ? wb.appsByJobId.get(wb.selectedJob.id) : undefined
+  const selectedTraces = wb.selectedJob ? wb.traces.filter((t) => t.job_id === wb.selectedJob!.id) : []
+  const selectedStage = wb.selectedJob
+    ? deriveRoleStage({
+        job: wb.selectedJob,
+        application: selectedApp,
+        tailor: selectedTailor,
+        applySession: selectedApply,
+        readiness: wb.readiness,
+        traces: selectedTraces,
+        activeStage: wb.busyJobId === wb.selectedJob.id ? wb.busy : null,
+      })
+    : null
+
+  const handlePrimaryAction = useCallback(() => {
+    if (!wb.selectedJob || !selectedStage) return
+    if (selectedStage.primaryAction === 'submit') {
+      wb.setRoleSegment(wb.selectedJob.id, 'fill')
+      return
+    }
+    if (selectedStage.primaryAction === 'review') {
+      const nextSeg = selectedTailor?.status === 'needs_review' ? 'resume' : 'fill'
+      wb.setRoleSegment(wb.selectedJob.id, nextSeg)
+      return
+    }
+    if (selectedStage.primaryAction === 'prep') {
+      if (wb.readiness && !wb.readiness.ready) {
+        wb.setRoleSegment(wb.selectedJob.id, 'fill')
+        return
+      }
+      void handlePrep(wb.selectedJob)
+    }
+  }, [wb, selectedStage, selectedTailor, handlePrep])
+
   if (!wb.booted) {
     return (
       <div className="wb-shell">
@@ -187,13 +224,24 @@ export default function App() {
             />
 
             <main className="wb-focus wb-focus-desktop" aria-label="Role focus">
-              <EmptyState
-                sentence={
-                  wb.selectedJob
-                    ? `${wb.selectedJob.title} at ${wb.selectedJob.company}.`
-                    : 'Select a role to inspect match, fill plan, resume, letter, and trace.'
-                }
-              />
+              {wb.selectedJob && selectedStage ? (
+                <>
+                  <FocusHeader
+                    job={wb.selectedJob}
+                    stage={selectedStage}
+                    busy={wb.busy}
+                    working={wb.busyJobId === wb.selectedJob.id}
+                    onPrimaryAction={handlePrimaryAction}
+                    onTailor={() => void handleTailor(wb.selectedJob!)}
+                    onPass={() => wb.handlePass(wb.selectedJob!)}
+                  />
+                  <div className="wb-focus-scroll">
+                    <EmptyState sentence="Stage track and sections load next." />
+                  </div>
+                </>
+              ) : (
+                <EmptyState sentence="Select a role to inspect match, fill plan, resume, letter, and trace." />
+              )}
             </main>
 
             {wb.timelineOpen && (
@@ -209,13 +257,28 @@ export default function App() {
 
             <Sheet open={mobileFocusOpen} onClose={() => setMobileFocusOpen(false)} label="Role focus">
               <div className="wb-focus">
-                <EmptyState
-                  sentence={
-                    wb.selectedJob
-                      ? `${wb.selectedJob.title} at ${wb.selectedJob.company}.`
-                      : 'Select a role to inspect.'
-                  }
-                />
+                {wb.selectedJob && selectedStage ? (
+                  <>
+                    <FocusHeader
+                      job={wb.selectedJob}
+                      stage={selectedStage}
+                      busy={wb.busy}
+                      working={wb.busyJobId === wb.selectedJob.id}
+                      onPrimaryAction={handlePrimaryAction}
+                      onTailor={() => void handleTailor(wb.selectedJob!)}
+                      onPass={() => {
+                        wb.handlePass(wb.selectedJob!)
+                        setMobileFocusOpen(false)
+                      }}
+                      onCloseMobile={() => setMobileFocusOpen(false)}
+                    />
+                    <div className="wb-focus-scroll">
+                      <EmptyState sentence="Stage track and sections load next." />
+                    </div>
+                  </>
+                ) : (
+                  <EmptyState sentence="Select a role to inspect." />
+                )}
               </div>
             </Sheet>
           </>
