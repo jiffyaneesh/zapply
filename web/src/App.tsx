@@ -19,6 +19,11 @@ export default function App() {
   const [view, setView] = useState<NavView>('workbench')
   const [mobileFocusOpen, setMobileFocusOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const openMobileFocus = useCallback(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
+      openMobileFocus()
+    }
+  }, [])
 
   const handleCrawl = useCallback(
     () =>
@@ -91,7 +96,7 @@ export default function App() {
       } else if (e.key === 'Enter' && wb.selectedJob) {
         e.preventDefault()
         wb.setSelectedJobId(wb.selectedJob.id)
-        setMobileFocusOpen(true)
+        openMobileFocus()
       } else if (key === 'e' && wb.selectedJob && !wb.busy) {
         e.preventDefault()
         void handlePrep(wb.selectedJob)
@@ -124,7 +129,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [paletteOpen, view, wb, handlePrep, handleTailor])
+  }, [paletteOpen, view, wb, handlePrep, handleTailor, openMobileFocus])
 
   const attentionCount =
     wb.applies.filter((a) => ['needs_input', 'ready_submit', 'unconfirmed'].includes(a.status)).length +
@@ -306,7 +311,7 @@ export default function App() {
               selectedJobId={wb.selectedJob?.id ?? null}
               onSelectJob={(job) => {
                 wb.setSelectedJobId(job.id)
-                setMobileFocusOpen(true)
+                openMobileFocus()
               }}
               appsByJobId={wb.appsByJobId}
               tailorsByJobId={wb.tailorsByJobId}
@@ -455,7 +460,7 @@ export default function App() {
                 wb.setSelectedJobId(jobId)
                 wb.setRoleSegment(jobId, 'trace')
                 setView('workbench')
-                setMobileFocusOpen(true)
+                openMobileFocus()
               }}
             />
           </main>
@@ -503,7 +508,7 @@ export default function App() {
         onSelectJob={(job) => {
           wb.setSelectedJobId(job.id)
           setView('workbench')
-          setMobileFocusOpen(true)
+          openMobileFocus()
         }}
         onSelectSegment={(seg) => {
           if (wb.selectedJob) wb.setRoleSegment(wb.selectedJob.id, seg)
