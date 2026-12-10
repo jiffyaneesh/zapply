@@ -1,0 +1,101 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import type { ApplySession, Job, Readiness, Tailor, TraceEntry } from '../api'
+import type { StageSnapshot } from '../ui'
+import { EmptyState } from './EmptyState'
+import { FocusHeader } from './FocusHeader'
+import { MatchSection } from './MatchSection'
+import { SegmentControl } from './SegmentControl'
+import { StageTrack } from './StageTrack'
+import type { RoleSegment } from './types'
+
+type Props = {
+  job: Job | null
+  stage: StageSnapshot | null
+  segment: RoleSegment
+  onSegmentChange: (seg: RoleSegment) => void
+  tailor?: Tailor
+  applySession?: ApplySession
+  readiness: Readiness | null
+  traces: TraceEntry[]
+  busy: string
+  working: boolean
+  onPrimaryAction: () => void
+  onTailor: () => void
+  onPass: () => void
+  onScore: () => void
+  onPrep: () => void
+  onCloseMobile?: () => void
+}
+
+export function FocusPane({
+  job,
+  stage,
+  segment,
+  onSegmentChange,
+  tailor,
+  applySession,
+  traces,
+  busy,
+  working,
+  onPrimaryAction,
+  onTailor,
+  onPass,
+  onScore,
+  onPrep,
+  onCloseMobile,
+}: Props) {
+  const reduced = useReducedMotion()
+
+  if (!job || !stage) {
+    return (
+      <EmptyState sentence="Select a role to inspect match, fill plan, resume, letter, and trace." />
+    )
+  }
+
+  const counts: Partial<Record<RoleSegment, number>> = {
+    fill: (applySession?.filled.length ?? 0) + (applySession?.missing.length ?? 0),
+    resume: tailor?.diff?.length ?? 0,
+    trace: traces.length,
+  }
+
+  return (
+    <>
+      <FocusHeader
+        job={job}
+        stage={stage}
+        busy={busy}
+        working={working}
+        onPrimaryAction={onPrimaryAction}
+        onTailor={onTailor}
+        onPass={onPass}
+        onCloseMobile={onCloseMobile}
+      />
+      <div className="wb-focus-scroll">
+        <StageTrack
+          jobId={job.id}
+          stage={stage}
+          busy={busy}
+          onOpenFillPlan={() => onSegmentChange('fill')}
+          onRetry={onPrep}
+        />
+
+        <SegmentControl value={segment} onChange={onSegmentChange} counts={counts} />
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${job.id}-${segment}`}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 1 } : { opacity: 0, y: -4 }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {segment === 'match' && <MatchSection job={job} busy={busy} onScore={onScore} />}
+            {segment !== 'match' && (
+              <EmptyState sentence={`${segment} section loads next.`} />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </>
+  )
+}
