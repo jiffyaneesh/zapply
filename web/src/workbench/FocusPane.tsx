@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import type { ApplySession, Job, Readiness, Tailor, TraceEntry } from '../api'
 import type { StageSnapshot } from '../ui'
 import { EmptyState } from './EmptyState'
+import { FillPlanSection } from './FillPlanSection'
 import { FocusHeader } from './FocusHeader'
 import { MatchSection } from './MatchSection'
 import { SegmentControl } from './SegmentControl'
@@ -24,6 +25,9 @@ type Props = {
   onPass: () => void
   onScore: () => void
   onPrep: () => void
+  onSaveAnswers: (answers: Record<string, string>, prevCount: number) => Promise<void>
+  onResolveApply: (submitted: boolean) => void
+  onOpenProfile: () => void
   onCloseMobile?: () => void
 }
 
@@ -34,6 +38,7 @@ export function FocusPane({
   onSegmentChange,
   tailor,
   applySession,
+  readiness,
   traces,
   busy,
   working,
@@ -42,6 +47,9 @@ export function FocusPane({
   onPass,
   onScore,
   onPrep,
+  onSaveAnswers,
+  onResolveApply,
+  onOpenProfile,
   onCloseMobile,
 }: Props) {
   const reduced = useReducedMotion()
@@ -90,7 +98,19 @@ export function FocusPane({
             transition={{ duration: reduced ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
           >
             {segment === 'match' && <MatchSection job={job} busy={busy} onScore={onScore} />}
-            {segment !== 'match' && (
+            {segment === 'fill' && (
+              <FillPlanSection
+                job={job}
+                applySession={applySession}
+                readiness={readiness}
+                busy={busy}
+                onPrep={onPrep}
+                onSaveAnswers={onSaveAnswers}
+                onResolve={onResolveApply}
+                onOpenProfile={onOpenProfile}
+              />
+            )}
+            {segment !== 'match' && segment !== 'fill' && (
               <EmptyState sentence={`${segment} section loads next.`} />
             )}
           </motion.div>

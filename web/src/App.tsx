@@ -125,6 +125,39 @@ export default function App() {
       })
     : null
 
+  const handleSaveAnswers = useCallback(
+    async (answers: Record<string, string>, prevCount: number) => {
+      if (!wb.selectedJob) return
+      const jobId = wb.selectedJob.id
+      await wb.run(
+        'fill',
+        async () => {
+          const updated = await api.answerApply(jobId, answers)
+          const delta = Math.abs((updated.filled?.length || 0) - prevCount)
+          return `Refilled form (${delta || Object.keys(answers).length} fields changed)`
+        },
+        jobId,
+      )
+    },
+    [wb],
+  )
+
+  const handleResolveApply = useCallback(
+    (submitted: boolean) => {
+      if (!wb.selectedJob) return
+      const jobId = wb.selectedJob.id
+      void wb.run(
+        'resolve',
+        async () => {
+          await api.resolveApply(jobId, submitted)
+          return submitted ? 'Recorded as submitted' : 'Discarded session'
+        },
+        jobId,
+      )
+    },
+    [wb],
+  )
+
   const handlePrimaryAction = useCallback(() => {
     if (!wb.selectedJob || !selectedStage) return
     if (selectedStage.primaryAction === 'submit') {
@@ -240,6 +273,9 @@ export default function App() {
                 onPass={() => wb.selectedJob && wb.handlePass(wb.selectedJob)}
                 onScore={() => void handleScore()}
                 onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
+                onSaveAnswers={handleSaveAnswers}
+                onResolveApply={handleResolveApply}
+                onOpenProfile={() => setView('profile')}
               />
             </main>
 
@@ -275,6 +311,12 @@ export default function App() {
                   }}
                   onScore={() => void handleScore()}
                   onPrep={() => wb.selectedJob && void handlePrep(wb.selectedJob)}
+                  onSaveAnswers={handleSaveAnswers}
+                  onResolveApply={handleResolveApply}
+                  onOpenProfile={() => {
+                    setMobileFocusOpen(false)
+                    setView('profile')
+                  }}
                   onCloseMobile={() => setMobileFocusOpen(false)}
                 />
               </div>
