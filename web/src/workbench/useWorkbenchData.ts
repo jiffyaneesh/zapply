@@ -65,6 +65,7 @@ export function useWorkbenchData() {
 
   const [busy, setBusy] = useState('')
   const [busyJobId, setBusyJobId] = useState<number | null>(null)
+  const [completedJobId, setCompletedJobId] = useState<number | null>(null)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toastIdRef = useRef(1)
 
@@ -171,6 +172,7 @@ export function useWorkbenchData() {
       try {
         const message = await fn()
         if (message) pushToast({ text: message })
+        if (jobId != null) setCompletedJobId(jobId)
         await refreshAll()
       } catch (e) {
         pushToast({ text: String(e), error: true, traceJobId: jobId })
@@ -266,6 +268,7 @@ export function useWorkbenchData() {
     setRoleSegment,
     busy,
     busyJobId,
+    completedJobId,
     isJobActive,
     toasts,
     pushToast,

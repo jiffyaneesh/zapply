@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { api } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { api, type Job } from './api'
 import BatchPanel from './BatchPanel'
 import ProfileEditor from './components/ProfileEditor'
-import { Button, Sheet, ToastStack, useTheme } from './ui'
+import { Sheet, ToastStack, useTheme } from './ui'
 import { EmptyState } from './workbench/EmptyState'
 import { NavRail } from './workbench/NavRail'
+import { QueuePane } from './workbench/QueuePane'
 import type { NavView } from './workbench/types'
 import { useWorkbenchData } from './workbench/useWorkbenchData'
 import './index.css'
@@ -14,6 +15,93 @@ export default function App() {
   const { isDark, toggleTheme } = useTheme()
   const [view, setView] = useState<NavView>('workbench')
   const [mobileFocusOpen, setMobileFocusOpen] = useState(false)
+
+  const handleCrawl = useCallback(
+    () =>
+      wb.run('crawl', async () => {
+        const r = await api.crawl()
+        return `Crawled ${r.companies} boards, ${r.jobs_upserted} roles`
+      }),
+    [wb],
+  )
+
+  const handleScore = useCallback(
+    () =>
+      wb.run('score', async () => {
+        const r = await api.score(40)
+        return `Scored ${r.scored} roles`
+      }),
+    [wb],
+  )
+
+  const handleTailor = useCallback(
+    (job: Job) =>
+      wb.run(
+        'tailor',
+        async () => {
+          await api.tailor(job.id, wb.tailorMode)
+          wb.setSelectedJobId(job.id)
+          wb.setRoleSegment(job.id, 'resume')
+          return `Tailored resume for ${job.company}`
+        },
+        job.id,
+      ),
+    [wb],
+  )
+
+  const handlePrep = useCallback(
+    (job: Job) =>
+      wb.run(
+        'prep',
+        async () => {
+          const r = await api.prep(job.id, wb.tailorMode)
+          wb.setSelectedJobId(job.id)
+          wb.setRoleSegment(job.id, 'fill')
+          return `Prepped ${job.company}: ${r.apply.status}`
+        },
+        job.id,
+      ),
+    [wb],
+  )
+
+  useEffect(() => {
+    if (view !== 'workbench' || wb.visibleJobs.length === 0) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+
+      const idx = wb.selectedJob
+        ? wb.visibleJobs.findIndex((j) => j.id === wb.selectedJob!.id)
+        : 0
+      const key = e.key.toLowerCase()
+
+      if (key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        const next = wb.visibleJobs[Math.min(wb.visibleJobs.length - 1, idx + 1)]
+        if (next) wb.setSelectedJobId(next.id)
+      } else if (key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const prev = wb.visibleJobs[Math.max(0, idx - 1)]
+        if (prev) wb.setSelectedJobId(prev.id)
+      } else if (e.key === 'Enter' && wb.selectedJob) {
+        e.preventDefault()
+        wb.setSelectedJobId(wb.selectedJob.id)
+        setMobileFocusOpen(true)
+      } else if (key === 'e' && wb.selectedJob && !wb.busy) {
+        e.preventDefault()
+        void handlePrep(wb.selectedJob)
+      } else if (key === 't' && wb.selectedJob && !wb.busy) {
+        e.preventDefault()
+        void handleTailor(wb.selectedJob)
+      } else if (key === 'x' && wb.selectedJob && !wb.busy) {
+        e.preventDefault()
+        wb.handlePass(wb.selectedJob)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [view, wb, handlePrep, handleTailor])
 
   const attentionCount =
     wb.applies.filter((a) => ['needs_input', 'ready_submit', 'unconfirmed'].includes(a.status)).length +
@@ -63,29 +151,49 @@ export default function App() {
       <div className="wb-main">
         {view === 'workbench' && (
           <>
-            <section className="wb-queue" aria-label="Role queue">
-              <EmptyState
-                sentence={`${wb.visibleJobs.length} roles indexed. Queue region loads next.`}
-                action={
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={!!wb.busy}
-                    onClick={() =>
-                      wb.run('crawl', async () => {
-                        const r = await api.crawl()
-                        return `Crawled ${r.companies} boards, ${r.jobs_upserted} roles`
-                      })
-                    }
-                  >
-                    Crawl boards
-                  </Button>
-                }
-              />
-            </section>
+            <QueuePane
+              jobs={wb.visibleJobs}
+              selectedJobId={wb.selectedJob?.id ?? null}
+              onSelectJob={(job) => {
+                wb.setSelectedJobId(job.id)
+                setMobileFocusOpen(true)
+              }}
+              appsByJobId={wb.appsByJobId}
+              tailorsByJobId={wb.tailorsByJobId}
+              appliesByJobId={wb.appliesByJobId}
+              traces={wb.traces}
+              readiness={wb.readiness}
+              busy={wb.busy}
+              busyJobId={wb.busyJobId}
+              completedJobId={wb.completedJobId}
+              q={wb.q}
+              onQChange={wb.setQ}
+              onSearchSubmit={() => void wb.refreshJobs()}
+              remoteOnly={wb.remoteOnly}
+              onRemoteToggle={() => wb.setRemoteOnly((r) => !r)}
+              minScore={wb.minScore}
+              onMinScoreChange={wb.setMinScore}
+              atsFilter={wb.atsFilter}
+              onAtsFilterChange={wb.setAtsFilter}
+              sortBy={wb.sortBy}
+              onSortChange={wb.setSortBy}
+              tailorMode={wb.tailorMode}
+              onTailorModeChange={wb.setTailorMode}
+              passedCount={wb.passedIds.size}
+              showPassed={wb.showPassed}
+              onShowPassedToggle={() => wb.setShowPassed((s) => !s)}
+              onCrawl={() => void handleCrawl()}
+              onScore={() => void handleScore()}
+            />
 
             <main className="wb-focus wb-focus-desktop" aria-label="Role focus">
-              <EmptyState sentence="Select a role to inspect match, fill plan, resume, letter, and trace." />
+              <EmptyState
+                sentence={
+                  wb.selectedJob
+                    ? `${wb.selectedJob.title} at ${wb.selectedJob.company}.`
+                    : 'Select a role to inspect match, fill plan, resume, letter, and trace.'
+                }
+              />
             </main>
 
             {wb.timelineOpen && (
@@ -101,7 +209,13 @@ export default function App() {
 
             <Sheet open={mobileFocusOpen} onClose={() => setMobileFocusOpen(false)} label="Role focus">
               <div className="wb-focus">
-                <EmptyState sentence="Select a role to inspect." />
+                <EmptyState
+                  sentence={
+                    wb.selectedJob
+                      ? `${wb.selectedJob.title} at ${wb.selectedJob.company}.`
+                      : 'Select a role to inspect.'
+                  }
+                />
               </div>
             </Sheet>
           </>
