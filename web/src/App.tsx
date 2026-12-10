@@ -7,6 +7,7 @@ import { EmptyState } from './workbench/EmptyState'
 import { FocusHeader } from './workbench/FocusHeader'
 import { NavRail } from './workbench/NavRail'
 import { QueuePane } from './workbench/QueuePane'
+import { StageTrack } from './workbench/StageTrack'
 import type { NavView } from './workbench/types'
 import { useWorkbenchData } from './workbench/useWorkbenchData'
 import './index.css'
@@ -236,7 +237,13 @@ export default function App() {
                     onPass={() => wb.handlePass(wb.selectedJob!)}
                   />
                   <div className="wb-focus-scroll">
-                    <EmptyState sentence="Stage track and sections load next." />
+                    <StageTrack
+                      jobId={wb.selectedJob.id}
+                      stage={selectedStage}
+                      busy={wb.busy}
+                      onOpenFillPlan={() => wb.setRoleSegment(wb.selectedJob!.id, 'fill')}
+                      onRetry={() => void handlePrep(wb.selectedJob!)}
+                    />
                   </div>
                 </>
               ) : (
