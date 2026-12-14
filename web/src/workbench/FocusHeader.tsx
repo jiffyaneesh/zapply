@@ -59,6 +59,18 @@ export function FocusHeader({
               <Chip>{job.ats}</Chip>
             </div>
           </div>
+
+          {onCloseMobile && (
+            <Button
+              variant="ghost"
+              iconOnly
+              className="mobile-only"
+              onClick={onCloseMobile}
+              aria-label="Close role focus"
+            >
+              <X size={16} strokeWidth={1.5} />
+            </Button>
+          )}
         </div>
 
         <div className="wb-focus-actions">
@@ -95,18 +107,6 @@ export function FocusHeader({
           >
             <ExternalLink size={15} strokeWidth={1.5} />
           </a>
-
-          {onCloseMobile && (
-            <Button
-              variant="ghost"
-              iconOnly
-              className="mobile-only"
-              onClick={onCloseMobile}
-              aria-label="Close role focus"
-            >
-              <X size={16} strokeWidth={1.5} />
-            </Button>
-          )}
         </div>
       </div>
     </header>

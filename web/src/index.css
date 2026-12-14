@@ -404,18 +404,16 @@ textarea {
 
 .wb-focus-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
 }
 
 .wb-focus-id {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-width: 240px;
-  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .wb-focus-titles {
@@ -430,9 +428,11 @@ textarea {
   letter-spacing: -0.025em;
   line-height: 1.2;
   color: var(--ink);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .wb-focus-meta {
@@ -450,7 +450,6 @@ textarea {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  flex-shrink: 0;
 }
 
 .wb-focus-scroll {
@@ -461,6 +460,10 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.wb-focus-scroll > * {
+  flex-shrink: 0;
 }
 
 /* ── Stage Track (§6.2) ────────────────────────────────────────────────── */
@@ -817,7 +820,7 @@ textarea {
 /* ── Resume & Letter (§6.6) ────────────────────────────────────────────── */
 .wb-cv-stage {
   display: grid;
-  grid-template-columns: minmax(280px, 440px) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: var(--space-4);
   align-items: start;
 }
@@ -860,7 +863,7 @@ textarea {
 
 .wb-diff-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-2);
 }
 
