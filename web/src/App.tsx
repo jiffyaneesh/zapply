@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Job } from './api'
-import BatchPanel from './BatchPanel'
+import BatchPanel from './batch/BatchPanel'
 import ProfileEditor from './profile/ProfileEditor'
 import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
 import { AgentTimeline } from './workbench/AgentTimeline'

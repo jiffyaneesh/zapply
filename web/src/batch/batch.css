@@ -1,0 +1,206 @@
+/* Batch view — tokens only (see ui/tokens.css). */
+
+.bt-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.bt-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.bt-title {
+  margin: 0;
+  font-size: var(--text-22);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.bt-subtitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-13);
+  color: var(--ink-2);
+  max-width: 60ch;
+}
+
+.bt-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.bt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--glass-ring);
+}
+
+.bt-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bt-card-title {
+  margin: 0;
+  font-size: var(--text-15);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bt-card-sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-12);
+  color: var(--ink-2);
+}
+
+.bt-help {
+  font-size: var(--text-12);
+  color: var(--ink-3);
+}
+
+.bt-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.bt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background var(--dur-press) var(--ease-press);
+}
+
+.bt-row:last-child {
+  border-bottom: 0;
+}
+
+.bt-row:hover {
+  background: var(--line);
+}
+
+.bt-row input {
+  accent-color: var(--forest);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.bt-row-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bt-row-title {
+  font-size: var(--text-13);
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bt-row-sub {
+  font-size: var(--text-12);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bt-score {
+  flex-shrink: 0;
+  min-width: 28px;
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.bt-empty {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--text-13);
+  color: var(--ink-2);
+}
+
+.bt-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bt-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bt-run-title {
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.bt-run-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bt-run-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-12);
+  color: var(--ink-2);
+}
+
+.bt-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bt-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--forest);
+  transition: width var(--dur-stage) var(--ease-stage);
+}
+
+@media (max-width: 900px) {
+  .bt-columns {
+    grid-template-columns: 1fr;
+  }
+}
