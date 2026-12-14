@@ -1255,6 +1255,49 @@ textarea {
     padding: var(--space-3) var(--space-4) var(--space-8);
   }
 
+  .wb-focus-actions .ui-kbd {
+    display: none;
+  }
+
+  .wb-fill-table,
+  .wb-fill-table tbody {
+    display: block;
+  }
+
+  .wb-fill-table thead {
+    display: none;
+  }
+
+  .wb-fill-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wb-fill-table td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .wb-fill-table td:nth-child(1) {
+    font-weight: 500;
+  }
+
+  .wb-fill-table td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .wb-fill-table td:nth-child(2),
+  .wb-fill-table td:nth-child(3),
+  .wb-fill-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+
   .wb-signal-cols,
   .wb-cv-stage,
   .wb-diff-grid,
