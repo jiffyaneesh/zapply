@@ -1,5 +1,5 @@
 /** Declarative profile UI schema — drives dropdowns and section layout without hardcoding every input.
- * Importers: ProfileEditor.tsx. Consumes GET /api/profile/schema option lists.
+ * Importers: profile/fields.tsx and profile panels. Consumes GET /api/profile/schema option lists.
  * User asked for flexible UI schema, dropdowns, robust profile model.
  */
 

@@ -1076,6 +1076,11 @@ textarea {
   color: var(--ink-2);
 }
 
+.wb-empty-mark {
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
 .wb-empty-text {
   margin: 0;
   max-width: 36ch;
