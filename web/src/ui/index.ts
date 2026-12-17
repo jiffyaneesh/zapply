@@ -12,6 +12,7 @@ export {
 export { Kbd } from './Kbd'
 export { Monogram } from './Monogram'
 export { Popover } from './Popover'
+export { Select, type SelectOption } from './Select'
 export { ScoreRing } from './ScoreRing'
 export { Section } from './Section'
 export { Sheet } from './Sheet'

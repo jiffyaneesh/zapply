@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AlertCircle, CheckCircle2, FileText, Info, Save, Sparkles } from 'lucide-react'
 import { api, type Profile, type ProfileSchemaOptions, type Readiness } from '../api'
 import { Button } from '../ui'
@@ -77,6 +78,7 @@ export default function ProfileEditor({
 }: Props) {
   const [tab, setTab] = useState<TabId>('basics')
   const [options, setOptions] = useState<ProfileSchemaOptions | null>(null)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
     api.profileSchema().then(setOptions).catch(() => setOptions(null))
@@ -130,14 +132,25 @@ export default function ProfileEditor({
         ))}
       </div>
 
-      <div id="pf-tabpanel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`}>
-        {tab === 'basics' && <BasicsPanel {...panelProps} />}
-        {tab === 'experience' && <ExperiencePanel {...panelProps} />}
-        {tab === 'preferences' && <PreferencesPanel {...panelProps} />}
-        {tab === 'letter' && <LetterStylePanel {...panelProps} />}
-        {tab === 'cv' && <CvStylePanel {...panelProps} />}
-        {tab === 'keys' && <KeysPanel onLlmUpdated={onLlmUpdated} />}
-        {tab === 'import' && <ImportPanel busy={busy} onParse={onParse} />}
+      <div id="pf-tabpanel" className="pf-tabpanel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={tab}
+            className="pf-tabpanel-inner"
+            initial={reduced ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {tab === 'basics' && <BasicsPanel {...panelProps} />}
+            {tab === 'experience' && <ExperiencePanel {...panelProps} />}
+            {tab === 'preferences' && <PreferencesPanel {...panelProps} />}
+            {tab === 'letter' && <LetterStylePanel {...panelProps} />}
+            {tab === 'cv' && <CvStylePanel {...panelProps} />}
+            {tab === 'keys' && <KeysPanel onLlmUpdated={onLlmUpdated} />}
+            {tab === 'import' && <ImportPanel busy={busy} onParse={onParse} />}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   )

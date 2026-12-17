@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Profile, ProfileSchemaOptions } from '../api'
+import { Select } from '../ui/Select'
 import { csv, parseCsv } from './listText'
 import { getPath, setPath, type FieldDef, type SectionDef } from '../schema/profileFields'
 
@@ -107,31 +108,31 @@ function FieldInput({ field, profile, options, onChange }: FieldInputProps) {
 
   if (field.kind === 'tri') {
     const current = raw === true ? 'Yes' : raw === false ? 'No' : ''
+    const choices = list.length ? list : ['Yes', 'No']
     return (
-      <select
+      <Select
+        aria-label={field.label}
         value={current}
-        onChange={(e) => commit(e.target.value === 'Yes' ? true : e.target.value === 'No' ? false : null)}
-      >
-        <option value="">Not set</option>
-        {(list.length ? list : ['Yes', 'No']).map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
+        allowClear
+        maxVisible={4}
+        searchable={false}
+        options={choices.map((o) => ({ value: o, label: o }))}
+        placeholder="Not set"
+        onChange={(v) => commit(v === 'Yes' ? true : v === 'No' ? false : null)}
+      />
     )
   }
 
   if (field.kind === 'select') {
     return (
-      <select value={String(raw ?? '')} onChange={(e) => commit(e.target.value)}>
-        <option value="">Choose…</option>
-        {list.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
+      <Select
+        aria-label={field.label}
+        value={String(raw ?? '')}
+        maxVisible={6}
+        options={list.map((o) => ({ value: o, label: o }))}
+        placeholder="Choose…"
+        onChange={commit}
+      />
     )
   }
 
@@ -175,23 +176,31 @@ export function SchemaCard({
   profile,
   options,
   onChange,
+  embed,
   children,
 }: {
   section: SectionDef
   profile: Profile
   options: ProfileSchemaOptions | null
   onChange: (p: Profile) => void
+  /** Extra fields rendered inside the same grid (e.g. location cascade). */
+  embed?: ReactNode
+  /** Block content below the grid (toggles, notes). */
   children?: ReactNode
 }) {
+  const hasGrid = section.fields.length > 0 || !!embed
   return (
     <Card title={section.title} subtitle={section.blurb}>
-      <div className="pf-grid">
-        {section.fields.map((field) => (
-          <Field key={field.key} label={field.label} help={field.help} wide={field.span === 2}>
-            <FieldInput field={field} profile={profile} options={options} onChange={onChange} />
-          </Field>
-        ))}
-      </div>
+      {hasGrid && (
+        <div className="pf-grid">
+          {section.fields.map((field) => (
+            <Field key={field.key} label={field.label} help={field.help} wide={field.span === 2}>
+              <FieldInput field={field} profile={profile} options={options} onChange={onChange} />
+            </Field>
+          ))}
+          {embed}
+        </div>
+      )}
       {children}
     </Card>
   )

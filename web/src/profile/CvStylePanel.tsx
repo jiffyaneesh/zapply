@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react'
 import { api, type CvStyle } from '../api'
-import { Button, Chip } from '../ui'
+import { Button, Chip, Select } from '../ui'
 import { Card, ChoiceCards, Field, type PanelProps } from './fields'
 import {
   DEFAULT_CV_STYLE,
@@ -73,22 +73,26 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
         />
         <div className="pf-grid">
           <Field label="Typography">
-            <select value={style.font} onChange={(e) => patch({ font: e.target.value as CvStyle['font'] })}>
-              {cvFonts(options).map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              aria-label="Typography"
+              value={style.font}
+              allowClear={false}
+              maxVisible={4}
+              searchable={false}
+              options={cvFonts(options).map((f) => ({ value: f.value, label: f.label }))}
+              onChange={(v) => patch({ font: v as CvStyle['font'] })}
+            />
           </Field>
           <Field label="Page density">
-            <select value={style.density} onChange={(e) => patch({ density: e.target.value as CvStyle['density'] })}>
-              {cvDensities(options).map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              aria-label="Page density"
+              value={style.density}
+              allowClear={false}
+              maxVisible={4}
+              searchable={false}
+              options={cvDensities(options).map((d) => ({ value: d.value, label: d.label }))}
+              onChange={(v) => patch({ density: v as CvStyle['density'] })}
+            />
           </Field>
           <Field label="Accent colour" group wide>
             <div className="pf-chip-row">

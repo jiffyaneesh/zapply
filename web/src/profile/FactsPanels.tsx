@@ -6,6 +6,7 @@ import {
 } from '../schema/profileFields'
 import type { Profile } from '../api'
 import { SchemaCard, type PanelProps } from './fields'
+import { LocationFields } from './LocationFields'
 
 type ToggleKey = 'remote_ok' | 'work_authorized_us' | 'needs_sponsorship'
 
@@ -22,7 +23,7 @@ function withPreference(profile: Profile, key: ToggleKey, value: boolean): Profi
 export function BasicsPanel(props: PanelProps) {
   return (
     <div className="pf-panel">
-      <SchemaCard section={CONTACT_SECTION} {...props} />
+      <SchemaCard section={CONTACT_SECTION} {...props} embed={<LocationFields {...props} />} />
       <SchemaCard section={LINKS_SECTION} {...props} />
     </div>
   )

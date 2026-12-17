@@ -1,4 +1,5 @@
 import type { WritingStyle } from '../api'
+import { Select } from '../ui'
 import { Card, ChoiceCards, Field, type PanelProps } from './fields'
 import { csv, parseCsv } from './listText'
 import { DEFAULT_WRITING_STYLE, letterLengths, letterPolicies } from './styleDefaults'
@@ -41,13 +42,15 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
             </datalist>
           </Field>
           <Field label="Length">
-            <select value={style.length} onChange={(e) => patch({ length: e.target.value as WritingStyle['length'] })}>
-              {letterLengths(options).map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              aria-label="Letter length"
+              value={style.length}
+              allowClear={false}
+              maxVisible={4}
+              searchable={false}
+              options={letterLengths(options).map((l) => ({ value: l.value, label: l.label }))}
+              onChange={(v) => patch({ length: v as WritingStyle['length'] })}
+            />
           </Field>
           <Field label="Structure" wide>
             <input

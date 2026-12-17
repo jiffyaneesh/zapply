@@ -31,11 +31,7 @@ export const CONTACT_SECTION: SectionDef = {
     { key: 'personal.last_name', label: 'Last name', kind: 'text' },
     { key: 'personal.email', label: 'Email', kind: 'email' },
     { key: 'personal.phone', label: 'Phone', kind: 'tel', placeholder: '+1 …' },
-    { key: 'personal.city', label: 'City', kind: 'text' },
-    { key: 'personal.state', label: 'State / region', kind: 'select', optionsKey: 'us_states' },
-    { key: 'personal.country', label: 'Country', kind: 'select', optionsKey: 'countries' },
-    { key: 'personal.zip_code', label: 'ZIP / postal', kind: 'text' },
-    { key: 'personal.address', label: 'Street address', kind: 'text', span: 2 },
+    // country / state / city / zip / address rendered by LocationFields (CountriesNow cascade)
   ],
 }
 

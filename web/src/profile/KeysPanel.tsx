@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Save } from 'lucide-react'
 import { api, type LlmSettings, type LlmTestResult } from '../api'
-import { Button, Chip } from '../ui'
+import { Button, Chip, Select } from '../ui'
 import { Card, Field } from './fields'
 
 type Provider = 'gemini' | 'groq'
@@ -59,13 +59,14 @@ function ProviderCard({
         />
       </Field>
       <Field label="Model">
-        <select value={model} onChange={(e) => onModel(e.target.value)}>
-          {models.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+        <Select
+          aria-label="Model"
+          value={model}
+          allowClear={false}
+          maxVisible={6}
+          options={models.map((m) => ({ value: m, label: m }))}
+          onChange={onModel}
+        />
       </Field>
       {result && (
         <div className={`pf-result ${result.ok ? 'ok' : 'bad'}`} role="status">

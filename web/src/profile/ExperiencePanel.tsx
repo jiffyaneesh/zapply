@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import type { Education, WorkExperience } from '../api'
-import { Button } from '../ui'
+import { Button, Select } from '../ui'
 import { Card, Field, type PanelProps } from './fields'
 import { csv, parseCsv } from './listText'
 
@@ -128,14 +128,13 @@ function EducationCard({ profile, options, onChange }: PanelProps) {
                 <input value={school.school} onChange={(e) => patch(i, { school: e.target.value })} />
               </Field>
               <Field label="Degree">
-                <select value={school.degree} onChange={(e) => patch(i, { degree: e.target.value })}>
-                  <option value="">Choose…</option>
-                  {(options?.degrees || []).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  aria-label="Degree"
+                  value={school.degree}
+                  maxVisible={6}
+                  options={(options?.degrees || []).map((d) => ({ value: d, label: d }))}
+                  onChange={(degree) => patch(i, { degree })}
+                />
               </Field>
               <Field label="Field of study">
                 <input value={school.field} onChange={(e) => patch(i, { field: e.target.value })} />
