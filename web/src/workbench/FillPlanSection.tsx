@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { ExternalLink, Image, Send } from 'lucide-react'
 import { api, type ApplySession, type Job, type Readiness } from '../api'
-import { Button, Chip, ProvenanceChip, Section } from '../ui'
+import { Button, Chip, Input, ProvenanceChip, Section, Select } from '../ui'
 
 type Props = {
   job: Job
@@ -161,20 +161,15 @@ export function FillPlanSection({
                             <div className="wb-fill-inline">
                               {m.reason && <span className="wb-field-help">{m.reason}</span>}
                               {m.options && m.options.length > 0 ? (
-                                <select
+                                <Select
                                   aria-label={m.label || m.name}
                                   value={drafts[key] ?? ''}
-                                  onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}
-                                >
-                                  <option value="">Choose an option…</option>
-                                  {m.options.map((opt) => (
-                                    <option key={opt} value={opt}>
-                                      {opt}
-                                    </option>
-                                  ))}
-                                </select>
+                                  placeholder="Choose an option…"
+                                  options={m.options.map((opt) => ({ value: opt, label: opt }))}
+                                  onChange={(v) => setDrafts((d) => ({ ...d, [key]: v }))}
+                                />
                               ) : (
-                                <input
+                                <Input
                                   aria-label={m.label || m.name}
                                   value={currentVal}
                                   onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}

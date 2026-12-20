@@ -1,5 +1,5 @@
 import type { WritingStyle } from '../api'
-import { Select } from '../ui'
+import { Chip, Input, Select, Textarea } from '../ui'
 import { Card, ChoiceCards, Field, type PanelProps } from './fields'
 import { csv, parseCsv } from './listText'
 import { DEFAULT_WRITING_STYLE, letterLengths, letterPolicies } from './styleDefaults'
@@ -29,17 +29,20 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
       <Card title="Voice" subtitle="Shapes cover letters and open-ended ATS answers.">
         <div className="pf-grid">
           <Field label="Tone">
-            <input
-              list="pf-tone-presets"
+            <Input
               value={style.tone}
               placeholder="Direct, crisp, technical"
               onChange={(e) => patch({ tone: e.target.value })}
             />
-            <datalist id="pf-tone-presets">
-              {(options?.writing_tones || []).map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
+            {options?.writing_tones && options.writing_tones.length > 0 && (
+              <div className="pf-chip-row mt-1.5">
+                {options.writing_tones.map((t) => (
+                  <Chip key={t} active={style.tone === t} onClick={() => patch({ tone: t })}>
+                    {t}
+                  </Chip>
+                ))}
+              </div>
+            )}
           </Field>
           <Field label="Length">
             <Select
@@ -53,21 +56,21 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
             />
           </Field>
           <Field label="Structure" wide>
-            <input
+            <Input
               value={style.structure}
               placeholder="Hook -> 2 concrete proof points -> Why this team -> Clean close"
               onChange={(e) => patch({ structure: e.target.value })}
             />
           </Field>
           <Field label="Themes to emphasise" help="Comma-separated.">
-            <input
+            <Input
               value={csv(style.themes)}
               placeholder="ownership, reliability, shipping velocity"
               onChange={(e) => patch({ themes: parseCsv(e.target.value) })}
             />
           </Field>
           <Field label="Phrases to avoid" help="Comma-separated.">
-            <input
+            <Input
               value={csv(style.avoid_phrases)}
               placeholder="passionate about, thrilled to apply, synergy"
               onChange={(e) => patch({ avoid_phrases: parseCsv(e.target.value) })}
@@ -79,7 +82,7 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
       <Card title="Your own words" subtitle="Optional. Gives the AI something real to match.">
         <div className="pf-grid">
           <Field label="Custom writing rules" wide>
-            <textarea
+            <Textarea
               rows={3}
               value={style.custom_instructions}
               placeholder="e.g. Never open with “I am writing to express my interest”. Lead with a concrete system I built."
@@ -91,7 +94,7 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
             help="Used for rhythm and directness only. Old company details are not copied."
             wide
           >
-            <textarea
+            <Textarea
               rows={6}
               value={style.sample_letter}
               placeholder="Paste a cover letter or note you actually wrote."

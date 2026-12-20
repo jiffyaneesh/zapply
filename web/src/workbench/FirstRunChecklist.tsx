@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, KeyRound, RefreshCw, User } from 'lucide-react'
 import type { Health, Readiness } from '../api'
-import { Button } from '../ui'
+import { Button, Input, Select } from '../ui'
 
 type Props = {
   health: Health | null
@@ -91,22 +91,27 @@ export function FirstRunChecklist({
           {activeStep === 1 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 26 }}>
               <div style={{ display: 'flex', gap: 6 }}>
-                <select
-                  aria-label="LLM provider"
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value as 'groq' | 'gemini')}
-                  style={{ width: 100 }}
-                >
-                  <option value="groq">Groq</option>
-                  <option value="gemini">Gemini</option>
-                </select>
-                <input
+                <div style={{ width: 108, flexShrink: 0 }}>
+                  <Select
+                    aria-label="LLM provider"
+                    value={provider}
+                    allowClear={false}
+                    searchable={false}
+                    maxVisible={3}
+                    options={[
+                      { value: 'groq', label: 'Groq' },
+                      { value: 'gemini', label: 'Gemini' },
+                    ]}
+                    onChange={(v) => setProvider(v as 'groq' | 'gemini')}
+                  />
+                </div>
+                <Input
                   type="password"
                   placeholder="Paste API key"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void submitKey()}
-                  style={{ flex: 1, minWidth: 0 }}
+                  className="flex-1 min-w-0"
                 />
               </div>
               <div>

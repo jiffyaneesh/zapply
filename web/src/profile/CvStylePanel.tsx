@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react'
 import { api, type CvStyle } from '../api'
-import { Button, Chip, Select } from '../ui'
+import { Button, Chip, Input, Select, Textarea } from '../ui'
 import { Card, ChoiceCards, Field, type PanelProps } from './fields'
 import {
   DEFAULT_CV_STYLE,
@@ -114,7 +114,7 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
       <Card title="Content" subtitle="Controls how the AI rewrites resume bullets.">
         <div className="pf-grid">
           <Field label="Max bullets per role">
-            <input
+            <Input
               type="number"
               min={1}
               max={10}
@@ -125,7 +125,7 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
             />
           </Field>
           <Field label="Bullet formula">
-            <input
+            <Input
               value={style.bullet_style}
               placeholder="Action verb + measurable outcome + tech stack"
               onChange={(e) => patch({ bullet_style: e.target.value })}
@@ -138,7 +138,7 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
             />
           </Field>
           <Field label="Custom tailoring instructions" wide>
-            <textarea
+            <Textarea
               rows={3}
               value={style.custom_instructions}
               placeholder="e.g. Keep the summary to 2 crisp sentences. Lead bullets with scale or latency when verified in source."

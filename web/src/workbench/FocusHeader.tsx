@@ -1,6 +1,6 @@
 import { Check, ExternalLink, Send, Sparkles, X } from 'lucide-react'
 import type { Job } from '../api'
-import { Button, Chip, Monogram, ScoreRing, type StageSnapshot } from '../ui'
+import { Button, Chip, Monogram, ScoreRing, Tooltip, TooltipContent, TooltipTrigger, type StageSnapshot } from '../ui'
 
 type Props = {
   job: Job
@@ -97,16 +97,21 @@ export function FocusHeader({
             Pass
           </Button>
 
-          <a
-            className="ui-btn ghost icon-only"
-            href={job.url}
-            target="_blank"
-            rel="noreferrer"
-            title="Open employer page"
-            aria-label="Open employer page"
-          >
-            <ExternalLink size={15} strokeWidth={1.5} />
-          </a>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" iconOnly asChild>
+                <a
+                  href={job.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open employer page"
+                >
+                  <ExternalLink size={15} strokeWidth={1.5} />
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Open employer page</TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Profile, ProfileSchemaOptions } from '../api'
-import { Select } from '../ui/Select'
+import { Input, Select, Textarea } from '../ui'
 import { csv, parseCsv } from './listText'
 import { getPath, setPath, type FieldDef, type SectionDef } from '../schema/profileFields'
 
@@ -138,7 +138,7 @@ function FieldInput({ field, profile, options, onChange }: FieldInputProps) {
 
   if (field.kind === 'textarea') {
     return (
-      <textarea
+      <Textarea
         rows={4}
         value={String(raw ?? '')}
         placeholder={field.placeholder}
@@ -151,7 +151,7 @@ function FieldInput({ field, profile, options, onChange }: FieldInputProps) {
   if (isList) {
     const items = Array.isArray(raw) ? (raw as string[]) : []
     return (
-      <input
+      <Input
         value={csv(items)}
         placeholder={field.placeholder}
         onChange={(e) => commit(parseCsv(e.target.value))}
@@ -162,7 +162,7 @@ function FieldInput({ field, profile, options, onChange }: FieldInputProps) {
   const isNumber = field.kind === 'number'
   const inputType = ['number', 'email', 'url', 'tel'].includes(field.kind) ? field.kind : 'text'
   return (
-    <input
+    <Input
       type={inputType}
       value={raw == null ? '' : String(raw)}
       placeholder={field.placeholder}

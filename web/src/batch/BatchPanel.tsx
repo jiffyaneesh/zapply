@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Play, Send } from 'lucide-react'
 import { api, type ApplySession, type BatchCandidate, type BatchSnapshot } from '../api'
-import { Button, Chip } from '../ui'
+import {
+  Button,
+  Chip,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui'
 import { PickList, type PickItem } from './PickList'
 import { RunCard } from './RunCard'
 import './batch.css'
@@ -29,6 +38,7 @@ export default function BatchPanel({ applies, onChanged }: Props) {
   const [fillPick, setFillPick] = useState<Set<number>>(new Set())
   const [submitPick, setSubmitPick] = useState<Set<number>>(new Set())
   const [batch, setBatch] = useState<BatchSnapshot>({ state: 'idle' })
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false)
   const [error, setError] = useState('')
 
   const isRunning = batch.state === 'running'
@@ -80,13 +90,14 @@ export default function BatchPanel({ applies, onChanged }: Props) {
     setFillPick(new Set())
   }
 
-  async function startSubmit() {
-    const chosen = readyToSubmit.filter((a) => submitPick.has(a.job_id))
-    const names = chosen.map((a) => `${a.company} — ${a.title}`).join('\n')
-    if (!window.confirm(`Submit ${chosen.length} real application(s)?\n\n${names}`)) return
+  const chosenToSubmit = readyToSubmit.filter((a) => submitPick.has(a.job_id))
+
+  async function confirmStartSubmit() {
+    setConfirmSubmitOpen(false)
+    if (chosenToSubmit.length === 0) return
     const approvals: Record<number, string> = {}
-    for (const a of chosen) approvals[a.job_id] = a.approval_code as string
-    await start({ kind: 'submit', job_ids: chosen.map((a) => a.job_id), approvals })
+    for (const a of chosenToSubmit) approvals[a.job_id] = a.approval_code as string
+    await start({ kind: 'submit', job_ids: chosenToSubmit.map((a) => a.job_id), approvals })
     setSubmitPick(new Set())
   }
 
@@ -170,13 +181,46 @@ export default function BatchPanel({ applies, onChanged }: Props) {
             onToggleAll={() => setSubmitPick(allOrNone(submitPick, readyToSubmit.map((a) => a.job_id)))}
           />
           <div>
-            <Button variant="primary" disabled={isRunning || submitPick.size === 0} onClick={startSubmit}>
+            <Button
+              variant="primary"
+              disabled={isRunning || submitPick.size === 0}
+              onClick={() => setConfirmSubmitOpen(true)}
+            >
               <Send size={14} strokeWidth={1.5} />
               Submit {submitPick.size || ''} reviewed
             </Button>
           </div>
         </section>
       </div>
+
+      <Dialog open={confirmSubmitOpen} onOpenChange={setConfirmSubmitOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Submit {chosenToSubmit.length} real application{chosenToSubmit.length === 1 ? '' : 's'}?
+            </DialogTitle>
+            <DialogDescription>
+              Each reviewed application will be sent to the employer ATS one at a time.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="m-0 flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--paper)] p-3 list-none">
+            {chosenToSubmit.map((a) => (
+              <li key={a.job_id} className="text-[13px] text-foreground">
+                <strong>{a.company}</strong> — {a.title}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmSubmitOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => void confirmStartSubmit()}>
+              <Send size={13} strokeWidth={1.5} />
+              Confirm submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

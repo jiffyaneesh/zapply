@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Job } from './api'
 import BatchPanel from './batch/BatchPanel'
 import ProfileEditor from './profile/ProfileEditor'
-import { Sheet, ToastStack, deriveRoleStage, useTheme } from './ui'
+import { Sheet, ToastStack, TooltipProvider, deriveRoleStage, useTheme } from './ui'
 import { AgentTimeline } from './workbench/AgentTimeline'
 import { CommandPalette } from './workbench/CommandPalette'
 import { FirstRunChecklist } from './workbench/FirstRunChecklist'
@@ -286,6 +286,7 @@ export default function App() {
   }
 
   return (
+    <TooltipProvider>
     <div className="wb-shell">
       <NavRail
         view={view}
@@ -539,5 +540,6 @@ export default function App() {
         }}
       />
     </div>
+    </TooltipProvider>
   )
 }

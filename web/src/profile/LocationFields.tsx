@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Profile, ProfileSchemaOptions } from '../api'
-import { Select } from '../ui/Select'
+import { Input, Select } from '../ui'
 import { Field } from './fields'
 import {
   listCities,
@@ -170,13 +170,13 @@ export function LocationFields({ profile, options, onChange }: Props) {
         />
       </Field>
       <Field label="ZIP / postal">
-        <input
+        <Input
           value={profile.personal.zip_code}
           onChange={(e) => onChange(withPersonal(profile, { zip_code: e.target.value }))}
         />
       </Field>
       <Field label="Street address" wide>
-        <input
+        <Input
           value={profile.personal.address}
           onChange={(e) => onChange(withPersonal(profile, { address: e.target.value }))}
         />

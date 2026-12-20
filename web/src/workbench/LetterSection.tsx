@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Edit3, Save, Sparkles } from 'lucide-react'
 import type { Tailor } from '../api'
-import { Button, Chip, Section } from '../ui'
+import { Button, Chip, Section, Textarea } from '../ui'
 
 type Props = {
   tailor?: Tailor
@@ -79,11 +79,11 @@ export function LetterSection({ tailor, busy, onTailor, onSaveLetter }: Props) {
       )}
 
       {editing ? (
-        <textarea
+        <Textarea
           value={currentText}
           onChange={(e) => setDraft(e.target.value)}
           rows={10}
-          style={{ maxWidth: '68ch', fontFamily: 'var(--font-doc)', fontSize: 'var(--text-17)' }}
+          className="max-w-[68ch] font-serif text-[17px] leading-relaxed"
           placeholder="Write or refine cover letter…"
         />
       ) : (

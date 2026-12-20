@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button } from '../ui'
+import { Button, Checkbox } from '../ui'
 
 export type PickItem = {
   id: number
@@ -32,17 +32,38 @@ export function PickList({ items, picked, emptyText, onToggle, onToggleAll }: Pr
         </Button>
       </div>
       <div className="bt-list">
-        {items.map((item) => (
-          <label key={item.id} className="bt-row">
-            <input type="checkbox" checked={picked.has(item.id)} onChange={() => onToggle(item.id)} />
-            {item.lead}
-            <span className="bt-row-copy">
-              <span className="bt-row-title">{item.title}</span>
-              {item.subtitle && <span className="bt-row-sub">{item.subtitle}</span>}
-            </span>
-            {item.trailing}
-          </label>
-        ))}
+        {items.map((item) => {
+          const isChecked = picked.has(item.id)
+          return (
+            <div
+              key={item.id}
+              className="bt-row"
+              role="checkbox"
+              aria-checked={isChecked}
+              tabIndex={0}
+              onClick={() => onToggle(item.id)}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault()
+                  onToggle(item.id)
+                }
+              }}
+            >
+              <Checkbox
+                checked={isChecked}
+                onCheckedChange={() => onToggle(item.id)}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={item.title}
+              />
+              {item.lead}
+              <span className="bt-row-copy">
+                <span className="bt-row-title">{item.title}</span>
+                {item.subtitle && <span className="bt-row-sub">{item.subtitle}</span>}
+              </span>
+              {item.trailing}
+            </div>
+          )
+        })}
       </div>
     </>
   )

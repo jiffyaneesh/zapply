@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { Button } from '../ui'
+import { Button, Textarea } from '../ui'
 import { Card, Field } from './fields'
 
 const MIN_RESUME_CHARS = 40
@@ -16,7 +16,7 @@ export function ImportPanel({ busy, onParse }: { busy: string; onParse: (text: s
         subtitle="Paste plain text. Zapply extracts contact info, work history, education and skills into this profile. Review each tab afterwards, then save."
       >
         <Field label="Resume text">
-          <textarea
+          <Textarea
             rows={14}
             value={text}
             placeholder="Paste plain-text resume…"

@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import type { Education, WorkExperience } from '../api'
-import { Button, Select } from '../ui'
+import { Button, Input, Select, Textarea } from '../ui'
 import { Card, Field, type PanelProps } from './fields'
 import { csv, parseCsv } from './listText'
 
@@ -60,27 +60,27 @@ function WorkCard({ profile, onChange }: Pick<PanelProps, 'profile' | 'onChange'
             </div>
             <div className="pf-grid">
               <Field label="Company">
-                <input value={role.company} onChange={(e) => patch(i, { company: e.target.value })} />
+                <Input value={role.company} onChange={(e) => patch(i, { company: e.target.value })} />
               </Field>
               <Field label="Title">
-                <input value={role.title} onChange={(e) => patch(i, { title: e.target.value })} />
+                <Input value={role.title} onChange={(e) => patch(i, { title: e.target.value })} />
               </Field>
               <Field label="Start">
-                <input
+                <Input
                   value={role.start_date}
                   placeholder="Jan 2021"
                   onChange={(e) => patch(i, { start_date: e.target.value })}
                 />
               </Field>
               <Field label="End" help="Write Present for a current role.">
-                <input
+                <Input
                   value={role.end_date}
                   placeholder="Present"
                   onChange={(e) => patch(i, { end_date: e.target.value })}
                 />
               </Field>
               <Field label="Bullets" help="One per line." wide>
-                <textarea
+                <Textarea
                   rows={5}
                   value={(role.bullets || []).join('\n')}
                   onChange={(e) =>
@@ -125,7 +125,7 @@ function EducationCard({ profile, options, onChange }: PanelProps) {
             </div>
             <div className="pf-grid">
               <Field label="School">
-                <input value={school.school} onChange={(e) => patch(i, { school: e.target.value })} />
+                <Input value={school.school} onChange={(e) => patch(i, { school: e.target.value })} />
               </Field>
               <Field label="Degree">
                 <Select
@@ -137,10 +137,10 @@ function EducationCard({ profile, options, onChange }: PanelProps) {
                 />
               </Field>
               <Field label="Field of study">
-                <input value={school.field} onChange={(e) => patch(i, { field: e.target.value })} />
+                <Input value={school.field} onChange={(e) => patch(i, { field: e.target.value })} />
               </Field>
               <Field label="Graduation year">
-                <input value={school.end_date} onChange={(e) => patch(i, { end_date: e.target.value })} />
+                <Input value={school.end_date} onChange={(e) => patch(i, { end_date: e.target.value })} />
               </Field>
             </div>
           </div>
@@ -154,7 +154,7 @@ function SkillsCard({ profile, onChange }: Pick<PanelProps, 'profile' | 'onChang
   return (
     <Card title="Skills" subtitle="Comma-separated. Used by the match scorer and resume tailoring.">
       <Field label="Skills">
-        <input
+        <Input
           value={csv(profile.skills)}
           placeholder="Python, FastAPI, TypeScript, PostgreSQL…"
           onChange={(e) => onChange({ ...profile, skills: parseCsv(e.target.value) })}

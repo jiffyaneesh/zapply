@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Save } from 'lucide-react'
 import { api, type LlmSettings, type LlmTestResult } from '../api'
-import { Button, Chip, Select } from '../ui'
+import { Button, Chip, Input, Select } from '../ui'
 import { Card, Field } from './fields'
 
 type Provider = 'gemini' | 'groq'
@@ -50,7 +50,7 @@ function ProviderCard({
         <Chip tone={configured ? 'forest' : 'amber'}>{configured ? `Configured · ${masked}` : 'Not set'}</Chip>
       </div>
       <Field label={copy.keyLabel}>
-        <input
+        <Input
           type="password"
           autoComplete="off"
           value={keyInput}

@@ -2,7 +2,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { RefreshCw, Search, SlidersHorizontal, Sparkles } from 'lucide-react'
 import type { Application, ApplySession, Job, Readiness, Tailor, TraceEntry } from '../api'
-import { Button, Chip, Popover } from '../ui'
+import { Button, Chip, Input, Label, Popover, Select, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 import { EmptyState } from './EmptyState'
 import { RoleRow } from './RoleRow'
 import type { SortMode, TailorMode } from './types'
@@ -92,24 +92,29 @@ export function QueuePane({
         <div className="wb-search-row">
           <div className="wb-search-box">
             <Search size={14} strokeWidth={1.5} />
-            <input
+            <Input
               value={q}
               onChange={(e) => onQChange(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit()}
               placeholder="Filter roles…"
               aria-label="Filter roles"
+              className="h-[34px] pl-8"
             />
           </div>
-          <Button
-            size="sm"
-            iconOnly
-            disabled={!!busy}
-            onClick={onCrawl}
-            title="Crawl boards"
-            aria-label="Crawl boards"
-          >
-            <RefreshCw size={14} strokeWidth={1.5} />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                iconOnly
+                disabled={!!busy}
+                onClick={onCrawl}
+                aria-label="Crawl boards"
+              >
+                <RefreshCw size={14} strokeWidth={1.5} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Crawl boards</TooltipContent>
+          </Tooltip>
           <Button size="sm" variant="primary" disabled={!!busy} onClick={onScore}>
             <Sparkles size={13} strokeWidth={1.5} />
             Score
@@ -138,7 +143,7 @@ export function QueuePane({
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="wb-field">
-                <label>ATS board</label>
+                <Label>ATS board</Label>
                 <div className="wb-row-inline">
                   {ATS_LIST.map((ats) => (
                     <Chip
@@ -152,19 +157,35 @@ export function QueuePane({
                 </div>
               </div>
               <div className="wb-field">
-                <label>Sort order</label>
-                <select value={sortBy} onChange={(e) => onSortChange(e.target.value as SortMode)}>
-                  <option value="match">Best match</option>
-                  <option value="company">Company A–Z</option>
-                </select>
+                <Label>Sort order</Label>
+                <Select
+                  aria-label="Sort order"
+                  value={sortBy}
+                  allowClear={false}
+                  searchable={false}
+                  maxVisible={4}
+                  options={[
+                    { value: 'match', label: 'Best match' },
+                    { value: 'company', label: 'Company A–Z' },
+                  ]}
+                  onChange={(v) => onSortChange(v as SortMode)}
+                />
               </div>
               <div className="wb-field">
-                <label>Tailor mode</label>
-                <select value={tailorMode} onChange={(e) => onTailorModeChange(e.target.value as TailorMode)}>
-                  <option value="honest">Honest</option>
-                  <option value="aggressive">Aggressive</option>
-                  <option value="off">Off</option>
-                </select>
+                <Label>Tailor mode</Label>
+                <Select
+                  aria-label="Tailor mode"
+                  value={tailorMode}
+                  allowClear={false}
+                  searchable={false}
+                  maxVisible={4}
+                  options={[
+                    { value: 'honest', label: 'Honest' },
+                    { value: 'aggressive', label: 'Aggressive' },
+                    { value: 'off', label: 'Off' },
+                  ]}
+                  onChange={(v) => onTailorModeChange(v as TailorMode)}
+                />
               </div>
               {passedCount > 0 && (
                 <Chip active={showPassed} onClick={onShowPassedToggle}>

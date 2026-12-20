@@ -5,6 +5,7 @@ import {
   PREFS_SECTION,
 } from '../schema/profileFields'
 import type { Profile } from '../api'
+import { Label, Switch } from '../ui'
 import { SchemaCard, type PanelProps } from './fields'
 import { LocationFields } from './LocationFields'
 
@@ -36,14 +37,16 @@ export function PreferencesPanel(props: PanelProps) {
       <SchemaCard section={PREFS_SECTION} {...props}>
         <div className="pf-checks">
           {PREFERENCE_TOGGLES.map(({ key, label }) => (
-            <label className="pf-check" key={key}>
-              <input
-                type="checkbox"
+            <div className="pf-check" key={key}>
+              <Switch
+                id={`pf-pref-${key}`}
                 checked={profile.preferences[key]}
-                onChange={(e) => onChange(withPreference(profile, key, e.target.checked))}
+                onCheckedChange={(checked) => onChange(withPreference(profile, key, checked))}
               />
-              {label}
-            </label>
+              <Label htmlFor={`pf-pref-${key}`} className="text-[13px] text-foreground cursor-pointer">
+                {label}
+              </Label>
+            </div>
           ))}
         </div>
       </SchemaCard>
