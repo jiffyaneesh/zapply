@@ -96,7 +96,7 @@ export default function ProfileEditor({
             Verified facts, writing style and AI keys. Zapply only ever fills and tailors from what is here.
           </p>
         </div>
-        <div className="pf-header-actions">
+        <div className="pf-header-actions" data-tour="profile-actions">
           <a className="ui-btn" href={api.previewPdfUrl()} target="_blank" rel="noreferrer">
             <FileText size={14} strokeWidth={1.5} />
             Preview CV
@@ -114,7 +114,7 @@ export default function ProfileEditor({
 
       {readiness && <ReadinessBanner readiness={readiness} />}
 
-      <div className="pf-tabs" role="tablist" aria-label="Profile sections">
+      <div className="pf-tabs" role="tablist" aria-label="Profile sections" data-tour="profile-tabs">
         {TABS.map((t) => (
           <button
             key={t.id}

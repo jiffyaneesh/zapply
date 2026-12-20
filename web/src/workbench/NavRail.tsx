@@ -9,6 +9,7 @@ import {
   Sun,
   UserRound,
 } from 'lucide-react'
+import { GuideToggle } from '@/components/tour/GuideToggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 import type { NavView } from './types'
 
@@ -85,6 +86,8 @@ export function NavRail({
       </nav>
 
       <div className="wb-rail-foot">
+        <GuideToggle />
+
         <Tooltip>
           <TooltipTrigger asChild>
             <button

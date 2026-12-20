@@ -73,7 +73,7 @@ export function FocusHeader({
           )}
         </div>
 
-        <div className="wb-focus-actions">
+        <div className="wb-focus-actions" data-tour="focus-actions">
           <Button
             variant="primary"
             disabled={!!busy || stage.primaryAction === 'complete'}

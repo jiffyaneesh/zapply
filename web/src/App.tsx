@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Job } from './api'
 import BatchPanel from './batch/BatchPanel'
+import { TourProvider } from './context/tour'
 import ProfileEditor from './profile/ProfileEditor'
 import { Sheet, ToastStack, TooltipProvider, deriveRoleStage, useTheme } from './ui'
 import { AgentTimeline } from './workbench/AgentTimeline'
@@ -287,6 +288,7 @@ export default function App() {
 
   return (
     <TooltipProvider>
+    <TourProvider view={view}>
     <div className="wb-shell">
       <NavRail
         view={view}
@@ -540,6 +542,7 @@ export default function App() {
         }}
       />
     </div>
+    </TourProvider>
     </TooltipProvider>
   )
 }

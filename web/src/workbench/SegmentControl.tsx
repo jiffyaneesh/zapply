@@ -16,7 +16,7 @@ type Props = {
 
 export function SegmentControl({ value, onChange, counts }: Props) {
   return (
-    <div className="wb-segments" role="tablist" aria-label="Role sections">
+    <div className="wb-segments" role="tablist" aria-label="Role sections" data-tour="role-segments">
       {SEGMENTS.map((seg) => {
         const count = counts?.[seg.id]
         return (

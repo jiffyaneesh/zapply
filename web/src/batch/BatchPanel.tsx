@@ -144,7 +144,7 @@ export default function BatchPanel({ applies, onChanged }: Props) {
       {batch.state !== 'idle' && <RunCard batch={batch} onCancel={cancel} />}
 
       <div className="bt-columns">
-        <section className="bt-card">
+        <section className="bt-card" data-tour="batch-fill">
           <div className="bt-card-head">
             <div>
               <h2 className="bt-card-title">1. Fill</h2>
@@ -166,7 +166,7 @@ export default function BatchPanel({ applies, onChanged }: Props) {
           </div>
         </section>
 
-        <section className="bt-card">
+        <section className="bt-card" data-tour="batch-submit">
           <div className="bt-card-head">
             <div>
               <h2 className="bt-card-title">2. Submit</h2>

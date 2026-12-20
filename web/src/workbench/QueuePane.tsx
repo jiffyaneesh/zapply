@@ -89,7 +89,7 @@ export function QueuePane({
   return (
     <section className="wb-queue" aria-label="Role queue">
       <div className="wb-queue-head">
-        <div className="wb-search-row">
+        <div className="wb-search-row" data-tour="queue-search">
           <div className="wb-search-box">
             <Search size={14} strokeWidth={1.5} />
             <Input
@@ -121,7 +121,7 @@ export function QueuePane({
           </Button>
         </div>
 
-        <div className="wb-filter-row">
+        <div className="wb-filter-row" data-tour="queue-filters">
           <Chip active={remoteOnly} onClick={onRemoteToggle}>
             Remote
           </Chip>
