@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 
 export type SelectOption = {
   value: string
@@ -18,6 +21,7 @@ type Props = {
   loading?: boolean
   /** Max visible rows before scroll. Default 6 — keeps menus short. */
   maxVisible?: number
+  className?: string
   'aria-label'?: string
 }
 
@@ -34,10 +38,10 @@ export function Select({
   emptyLabel = 'No matches',
   loading = false,
   maxVisible = 6,
+  className,
   'aria-label': ariaLabel,
 }: Props) {
   const listId = useId()
-  const wrapRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -52,22 +56,6 @@ export function Select({
     if (!q) return options
     return options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q))
   }, [options, query])
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -87,14 +75,6 @@ export function Select({
   const commit = (next: string) => {
     onChange(next)
     setOpen(false)
-  }
-
-  const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return
-    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      setOpen(true)
-    }
   }
 
   const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -117,77 +97,87 @@ export function Select({
     }
   }
 
-  const panelMaxH = maxVisible * ROW_H + (enableSearch ? 40 : 0) + (allowClear && value ? ROW_H : 0)
+  const listMaxH = maxVisible * ROW_H + (allowClear && value ? ROW_H : 0)
 
   return (
-    <div className={`ui-select${open ? ' open' : ''}${disabled ? ' disabled' : ''}`} ref={wrapRef}>
-      <button
-        type="button"
-        className="ui-select-trigger"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-label={ariaLabel}
-        onClick={() => !disabled && setOpen((v) => !v)}
-        onKeyDown={onTriggerKey}
-      >
-        <span className={display ? 'ui-select-value' : 'ui-select-placeholder'}>
-          {loading ? 'Loading…' : display || placeholder}
-        </span>
-        <ChevronDown size={14} strokeWidth={1.5} className="ui-select-chevron" aria-hidden />
-      </button>
-
-      {open && (
-        <div
-          className="ui-select-panel"
-          style={{ maxHeight: panelMaxH }}
-          role="presentation"
-          onKeyDown={onListKey}
+    <PopoverRoot open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-slot="select-trigger"
+          className={cn('ui-select-trigger', open && 'open', disabled && 'disabled', className)}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={ariaLabel}
         >
-          {enableSearch && (
-            <div className="ui-select-search">
-              <input
-                ref={searchRef}
-                value={query}
-                placeholder="Filter…"
-                aria-label="Filter options"
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setActive(0)
-                }}
-              />
-            </div>
+          <span className={display ? 'ui-select-value' : 'ui-select-placeholder'}>
+            {loading ? 'Loading…' : display || placeholder}
+          </span>
+          <ChevronDown
+            size={14}
+            strokeWidth={1.5}
+            className={cn('ui-select-chevron', open && 'rotate-180')}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={4}
+        className="w-[var(--radix-popover-trigger-width)] min-w-[160px] p-0 overflow-hidden"
+        onKeyDown={onListKey}
+      >
+        {enableSearch && (
+          <div className="ui-select-search">
+            <Input
+              ref={searchRef}
+              value={query}
+              placeholder="Filter…"
+              aria-label="Filter options"
+              className="h-[30px] text-[12px] bg-background shadow-none"
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+              }}
+            />
+          </div>
+        )}
+        <ul
+          id={listId}
+          className="ui-select-list"
+          style={{ maxHeight: listMaxH }}
+          role="listbox"
+          aria-label={ariaLabel || placeholder}
+        >
+          {allowClear && value && (
+            <li role="option" aria-selected={false}>
+              <button type="button" className="ui-select-option muted" onClick={() => commit('')}>
+                Clear
+              </button>
+            </li>
           )}
-          <ul id={listId} className="ui-select-list" role="listbox" aria-label={ariaLabel || placeholder}>
-            {allowClear && value && (
-              <li role="option" aria-selected={false}>
-                <button type="button" className="ui-select-option muted" onClick={() => commit('')}>
-                  Clear
+          {filtered.length === 0 && <li className="ui-select-empty">{emptyLabel}</li>}
+          {filtered.map((opt, i) => {
+            const isSelected = opt.value === value
+            const isActive = i === active
+            return (
+              <li key={opt.value} role="option" aria-selected={isSelected}>
+                <button
+                  type="button"
+                  className={cn('ui-select-option', isSelected && 'selected', isActive && 'active')}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => commit(opt.value)}
+                >
+                  <span>{opt.label}</span>
+                  {isSelected && <Check size={13} strokeWidth={1.5} aria-hidden />}
                 </button>
               </li>
-            )}
-            {filtered.length === 0 && <li className="ui-select-empty">{emptyLabel}</li>}
-            {filtered.map((opt, i) => {
-              const isSelected = opt.value === value
-              const isActive = i === active
-              return (
-                <li key={opt.value} role="option" aria-selected={isSelected}>
-                  <button
-                    type="button"
-                    className={`ui-select-option${isSelected ? ' selected' : ''}${isActive ? ' active' : ''}`}
-                    onMouseEnter={() => setActive(i)}
-                    onClick={() => commit(opt.value)}
-                  >
-                    <span>{opt.label}</span>
-                    {isSelected && <Check size={13} strokeWidth={1.5} aria-hidden />}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
-    </div>
+            )
+          })}
+        </ul>
+      </PopoverContent>
+    </PopoverRoot>
   )
 }

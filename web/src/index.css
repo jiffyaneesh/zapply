@@ -1,74 +1,81 @@
+@import 'tailwindcss';
 @import './ui/tokens.css';
 @import './ui/primitives.css';
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@custom-variant dark (&:is([data-theme='dark'] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-doc);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-html,
-body,
-#root {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--text-13);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--forest);
-  outline-offset: 2px;
-}
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-13);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-a {
-  color: var(--forest);
-  text-decoration: none;
-}
+  :focus-visible {
+    outline: 2px solid var(--forest);
+    outline-offset: 2px;
+  }
 
-a:hover {
-  text-decoration: underline;
-}
+  a {
+    color: var(--forest);
+    text-decoration: none;
+  }
 
-code {
-  font-family: var(--font-mono);
-  font-size: var(--text-12);
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
-}
+  a:hover {
+    text-decoration: underline;
+  }
 
-input:not([type='checkbox']),
-select,
-textarea {
-  width: 100%;
-  font-family: var(--font-ui);
-  font-size: var(--text-13);
-  color: var(--ink);
-  background: var(--surface-raised);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  padding: 8px 10px;
-  transition: border-color var(--dur-press) var(--ease-press);
-}
-
-input:not([type='checkbox']):focus,
-select:focus,
-textarea:focus {
-  border-color: var(--forest);
-  outline: none;
-}
-
-textarea {
-  resize: vertical;
-  min-height: 76px;
-  line-height: 1.5;
+  code {
+    font-family: var(--font-mono);
+    font-size: var(--text-12);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+  }
 }
 
 /* ── Workbench Shell (§5) ──────────────────────────────────────────────── */

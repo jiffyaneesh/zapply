@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { ShadcnButton } from '@/components/ui/button'
 import { Kbd } from './Kbd'
 
 export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'danger'
@@ -9,6 +10,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize
   iconOnly?: boolean
   shortcut?: string
+  asChild?: boolean
   children?: ReactNode
 }
 
@@ -17,25 +19,37 @@ export function Button({
   size = 'md',
   iconOnly = false,
   shortcut,
-  className = '',
+  asChild = false,
+  className,
   type = 'button',
   children,
   ...rest
 }: Props) {
-  const classes = [
-    'ui-btn',
-    variant !== 'default' ? variant : '',
-    size === 'sm' ? 'sm' : '',
-    iconOnly ? 'icon-only' : '',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const shadcnSize = iconOnly
+    ? size === 'sm'
+      ? 'icon-sm'
+      : 'icon'
+    : size === 'sm'
+      ? 'sm'
+      : 'default'
 
   return (
-    <button type={type} className={classes} {...rest}>
-      {children}
-      {shortcut && <Kbd>{shortcut}</Kbd>}
-    </button>
+    <ShadcnButton
+      type={type}
+      variant={variant}
+      size={shadcnSize}
+      asChild={asChild}
+      className={className}
+      {...rest}
+    >
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {children}
+          {shortcut && <Kbd>{shortcut}</Kbd>}
+        </>
+      )}
+    </ShadcnButton>
   )
 }

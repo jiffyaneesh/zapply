@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/popover'
 
 type Props = {
   open: boolean
@@ -9,34 +10,10 @@ type Props = {
 }
 
 export function Popover({ open, onOpenChange, trigger, children, align = 'right' }: Props) {
-  const wrapRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        onOpenChange(false)
-      }
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onOpenChange(false)
-    }
-    window.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, onOpenChange])
-
   return (
-    <div className="ui-popover-wrap" ref={wrapRef}>
-      {trigger}
-      {open && (
-        <div className={`ui-popover-panel ${align === 'left' ? 'align-left' : ''}`} role="dialog">
-          {children}
-        </div>
-      )}
-    </div>
+    <PopoverRoot open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent align={align === 'left' ? 'start' : 'end'}>{children}</PopoverContent>
+    </PopoverRoot>
   )
 }

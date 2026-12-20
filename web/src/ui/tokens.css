@@ -71,6 +71,34 @@
   --ease-press: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-focus: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-stage: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Shadcn semantic bridge — mapped directly to Zapply Warm Slate tokens */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--forest);
+  --primary-foreground: var(--forest-ink);
+  --secondary: var(--forest-soft);
+  --secondary-foreground: var(--forest);
+  --muted: rgba(20, 32, 26, 0.05);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--forest-soft);
+  --accent-foreground: var(--forest);
+  --destructive: var(--red);
+  --destructive-foreground: #ffffff;
+  --border: var(--line-strong);
+  --input: var(--line-strong);
+  --ring: var(--forest);
+  --radius: var(--radius-control);
+
+  /* Elevated surface shadows — subtle tactile depth */
+  --shadow-xs: 0 1px 2px rgba(20, 32, 26, 0.04);
+  --shadow-sm: 0 1px 3px rgba(20, 32, 26, 0.06), 0 1px 2px rgba(20, 32, 26, 0.04);
+  --shadow-md: 0 6px 18px rgba(20, 32, 26, 0.08), 0 1px 3px rgba(20, 32, 26, 0.05);
+  --shadow-lg: 0 16px 40px rgba(20, 32, 26, 0.14), 0 2px 6px rgba(20, 32, 26, 0.06);
 }
 
 [data-theme='dark'] {
@@ -96,6 +124,13 @@
   --slate: #8A98AB;
   --slate-soft: rgba(138, 152, 171, 0.14);
   --green-diff: rgba(95, 211, 154, 0.1);
+
+  --muted: rgba(255, 255, 255, 0.06);
+  --destructive-foreground: #0E1210;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.48);
 }
 
 @media (prefers-reduced-motion: reduce) {
