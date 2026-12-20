@@ -90,12 +90,7 @@ export default function ProfileEditor({
   return (
     <div className="pf-page">
       <header className="pf-header">
-        <div>
-          <h1 className="pf-title">Profile</h1>
-          <p className="pf-subtitle">
-            Verified facts, writing style and AI keys. Zapply only ever fills and tailors from what is here.
-          </p>
-        </div>
+        <h1 className="pf-title">Profile</h1>
         <div className="pf-header-actions" data-tour="profile-actions">
           <a className="ui-btn" href={api.previewPdfUrl()} target="_blank" rel="noreferrer">
             <FileText size={14} strokeWidth={1.5} />

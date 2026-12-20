@@ -132,12 +132,7 @@ export default function BatchPanel({ applies, onChanged }: Props) {
   return (
     <div className="bt-page">
       <header className="bt-header">
-        <div>
-          <h1 className="bt-title">Batch</h1>
-          <p className="bt-subtitle">
-            Runs one role at a time. Fill prepares forms without submitting; Submit only sends roles you have reviewed.
-          </p>
-        </div>
+        <h1 className="bt-title">Batch</h1>
       </header>
 
       {error && <Chip tone="red">{error}</Chip>}
@@ -146,15 +141,13 @@ export default function BatchPanel({ applies, onChanged }: Props) {
       <div className="bt-columns">
         <section className="bt-card" data-tour="batch-fill">
           <div className="bt-card-head">
-            <div>
-              <h2 className="bt-card-title">1. Fill</h2>
-              <p className="bt-card-sub">Roles scored 60 or higher, ready for automatic form filling.</p>
-            </div>
+            <h2 className="bt-card-title">1. Fill</h2>
+            <span className="bt-help">Score ≥ 60</span>
           </div>
           <PickList
             items={fillItems}
             picked={fillPick}
-            emptyText="No scored roles are ready. Score roles in the Roles view, then come back."
+            emptyText="No scored roles ≥ 60 yet."
             onToggle={(id) => setFillPick(toggled(fillPick, id))}
             onToggleAll={() => setFillPick(allOrNone(fillPick, candidates.map((c) => c.id)))}
           />
@@ -168,15 +161,13 @@ export default function BatchPanel({ applies, onChanged }: Props) {
 
         <section className="bt-card" data-tour="batch-submit">
           <div className="bt-card-head">
-            <div>
-              <h2 className="bt-card-title">2. Submit</h2>
-              <p className="bt-card-sub">Fully answered forms you approved. Check the screenshot first.</p>
-            </div>
+            <h2 className="bt-card-title">2. Submit</h2>
+            <span className="bt-help">Reviewed only</span>
           </div>
           <PickList
             items={submitItems}
             picked={submitPick}
-            emptyText="Nothing is ready to submit. Fill a role and review it first."
+            emptyText="No reviewed applications ready."
             onToggle={(id) => setSubmitPick(toggled(submitPick, id))}
             onToggleAll={() => setSubmitPick(allOrNone(submitPick, readyToSubmit.map((a) => a.job_id)))}
           />

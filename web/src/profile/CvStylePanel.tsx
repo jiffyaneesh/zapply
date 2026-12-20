@@ -57,7 +57,6 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
     <div className="pf-panel">
       <Card
         title="Layout"
-        subtitle="Controls how the tailored PDF is typeset."
         actions={
           <a className="ui-btn sm" href={api.previewPdfUrl()} target="_blank" rel="noreferrer">
             <ExternalLink size={13} strokeWidth={1.5} />
@@ -111,7 +110,7 @@ export function CvStylePanel({ profile, options, onChange }: PanelProps) {
         </div>
       </Card>
 
-      <Card title="Content" subtitle="Controls how the AI rewrites resume bullets.">
+      <Card title="Content">
         <div className="pf-grid">
           <Field label="Max bullets per role">
             <Input

@@ -10,12 +10,9 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
 
   return (
     <div className="pf-panel">
-      <Card
-        title="Cover letters"
-        subtitle="Decides when Zapply writes a letter. Save the profile to apply it on the next Tailor or Prep run."
-      >
+      <Card title="Cover letters">
         <ChoiceCards
-          label="When should Zapply write a cover letter?"
+          label="When to write a cover letter"
           value={style.cover_letter_policy}
           onChange={(v) => patch({ cover_letter_policy: v as WritingStyle['cover_letter_policy'] })}
           options={letterPolicies(options).map((p) => ({
@@ -26,7 +23,7 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
         />
       </Card>
 
-      <Card title="Voice" subtitle="Shapes cover letters and open-ended ATS answers.">
+      <Card title="Voice">
         <div className="pf-grid">
           <Field label="Tone">
             <Input
@@ -79,7 +76,7 @@ export function LetterStylePanel({ profile, options, onChange }: PanelProps) {
         </div>
       </Card>
 
-      <Card title="Your own words" subtitle="Optional. Gives the AI something real to match.">
+      <Card title="Your own words">
         <div className="pf-grid">
           <Field label="Custom writing rules" wide>
             <Textarea

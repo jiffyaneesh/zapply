@@ -84,7 +84,7 @@ export function AgentTimeline({
     <>
       <div className="wb-timeline-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <strong style={{ fontSize: 'var(--text-14)' }}>Agent timeline</strong>
+          <strong style={{ fontSize: 'var(--text-15)', letterSpacing: '-0.015em' }}>Agent timeline</strong>
           <Chip tone={isActive ? 'forest' : 'neutral'}>{isActive ? 'Live' : 'Idle'}</Chip>
         </div>
         {onCollapse && (
@@ -141,8 +141,8 @@ export function AgentTimeline({
                       {group.sublabel && (
                         <span
                           style={{
-                            fontSize: 'var(--text-11)',
-                            color: 'var(--ink-muted)',
+                            fontSize: '11px',
+                            color: 'var(--ink-3)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -155,10 +155,10 @@ export function AgentTimeline({
                   ) : (
                     <div>
                       <div style={{ fontSize: 'var(--text-13)', fontWeight: 600 }}>{group.label}</div>
-                      <div style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>{group.sublabel}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--ink-3)' }}>{group.sublabel}</div>
                     </div>
                   )}
-                  <span className="wb-mono" style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>
+                  <span className="wb-mono" style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
                     {group.items.length}
                   </span>
                 </div>
@@ -172,9 +172,9 @@ export function AgentTimeline({
                       key={t.id}
                       style={{
                         padding: '8px 10px',
-                        borderRadius: 'var(--radius-tight)',
+                        borderRadius: '8px',
                         background: 'var(--surface-raised)',
-                        boxShadow: 'var(--glass-ring)',
+                        boxShadow: 'var(--glass-ring), var(--shadow-xs)',
                         borderLeft: `2px solid ${isFallback ? 'var(--amber)' : isError ? 'var(--red)' : 'var(--line-strong)'}`,
                       }}
                     >
@@ -191,9 +191,10 @@ export function AgentTimeline({
                           alignItems: 'flex-start',
                           gap: 6,
                           textAlign: 'left',
+                          cursor: 'pointer',
                         }}
                       >
-                        <span style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
+                        <span style={{ color: 'var(--ink-3)', marginTop: 2 }}>
                           {open ? <ChevronDown size={13} strokeWidth={1.5} /> : <ChevronRight size={13} strokeWidth={1.5} />}
                         </span>
                         <span style={{ flex: 1, minWidth: 0 }}>
@@ -204,8 +205,8 @@ export function AgentTimeline({
                             <span
                               className="wb-mono"
                               style={{
-                                fontSize: 'var(--text-11)',
-                                color: isFallback ? 'var(--amber)' : isError ? 'var(--red)' : 'var(--ink-muted)',
+                                fontSize: '11px',
+                                color: isFallback ? 'var(--amber)' : isError ? 'var(--red)' : 'var(--ink-3)',
                                 marginLeft: 'auto',
                               }}
                             >
@@ -216,7 +217,7 @@ export function AgentTimeline({
                             style={{
                               display: 'block',
                               fontSize: 'var(--text-12)',
-                              color: 'var(--ink-secondary)',
+                              color: 'var(--ink-2)',
                               marginTop: 2,
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -248,8 +249,8 @@ export function AgentTimeline({
                                 fontSize: 'var(--text-12)',
                               }}
                             >
-                              {t.rationale && <div style={{ color: 'var(--ink-secondary)' }}>{t.rationale}</div>}
-                              <div className="wb-mono" style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>
+                              {t.rationale && <div style={{ color: 'var(--ink-2)' }}>{t.rationale}</div>}
+                              <div className="wb-mono" style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
                                 {t.provider}
                                 {t.model ? ` / ${t.model}` : ''} · {formatShortTime(t.created_at)}
                               </div>

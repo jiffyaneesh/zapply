@@ -86,13 +86,13 @@ export function CommandPalette({
           >
             <Command className="wb-cmd-dialog" label="Command palette">
         <div className="wb-cmd-input-wrap">
-          <Search size={15} strokeWidth={1.5} style={{ color: 'var(--ink-muted)' }} />
+          <Search size={15} strokeWidth={1.5} style={{ color: 'var(--ink-3)' }} />
           <Command.Input autoFocus placeholder="Jump to a role, action, or view…" />
           <Kbd>Esc</Kbd>
         </div>
 
         <Command.List className="wb-cmd-list">
-          <Command.Empty style={{ padding: 'var(--space-4)', textAlign: 'center', fontSize: 'var(--text-13)', color: 'var(--ink-muted)' }}>
+          <Command.Empty style={{ padding: 'var(--space-4)', textAlign: 'center', fontSize: 'var(--text-13)', color: 'var(--ink-3)' }}>
             No matching commands or roles.
           </Command.Empty>
 
@@ -186,7 +186,7 @@ export function CommandPalette({
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   <strong>{job.company}</strong> — {job.title}
                 </span>
-                <span className="wb-mono" style={{ fontSize: 'var(--text-12)', color: 'var(--ink-muted)' }}>
+                <span className="wb-mono" style={{ fontSize: 'var(--text-12)', color: 'var(--ink-3)' }}>
                   {job.score != null ? job.score : '—'}
                 </span>
               </Command.Item>

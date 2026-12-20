@@ -18,9 +18,11 @@
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
+  box-shadow: var(--shadow-xs);
   transition:
     background-color var(--dur-press) var(--ease-press),
     border-color var(--dur-press) var(--ease-press),
+    box-shadow var(--dur-press) var(--ease-press),
     color var(--dur-press) var(--ease-press),
     transform var(--dur-press) var(--ease-press),
     opacity var(--dur-press) var(--ease-press);
@@ -28,6 +30,7 @@
 
 .ui-btn:hover:not(:disabled) {
   border-color: var(--ink-3);
+  box-shadow: var(--shadow-sm);
 }
 
 .ui-btn:active:not(:disabled) {
@@ -60,11 +63,13 @@
   background: transparent;
   border-color: transparent;
   color: var(--ink-2);
+  box-shadow: none;
 }
 
 .ui-btn.ghost:hover:not(:disabled) {
   background: var(--line);
   color: var(--ink);
+  box-shadow: none;
 }
 
 .ui-btn.danger {
@@ -389,10 +394,8 @@ button.ui-chip:active {
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-card);
-  background: var(--surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-ring);
+  background: var(--surface-raised);
+  box-shadow: var(--glass-ring), var(--shadow-sm);
 }
 
 .ui-section-head {
@@ -502,7 +505,7 @@ button.ui-chip:active {
   background: var(--surface-raised);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-ring);
+  box-shadow: var(--glass-ring), var(--shadow-md);
   color: var(--ink);
   font-size: var(--text-13);
 }
@@ -526,6 +529,7 @@ button.ui-chip:active {
   border-radius: var(--radius-control);
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-xs);
   color: var(--ink);
   font-family: var(--font-ui);
   font-weight: 600;

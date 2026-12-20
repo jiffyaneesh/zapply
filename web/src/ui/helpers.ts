@@ -149,10 +149,6 @@ export function deriveRoleStage(params: {
     rowLabel = missingReadiness.length > 0 ? `Fill blocked: ${missingReadiness[0].toLowerCase()}` : 'Reviewed'
     rowTone = missingReadiness.length > 0 ? 'amber' : 'forest'
     primaryAction = 'prep'
-  } else if (missingReadiness.length > 0 && isScored) {
-    rowLabel = `Fill blocked: ${missingReadiness[0].toLowerCase()}`
-    rowTone = 'amber'
-    primaryAction = 'prep'
   } else if (isScored) {
     rowLabel = 'Scored'
     rowTone = 'slate'

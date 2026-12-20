@@ -25,7 +25,7 @@ export type SectionDef = {
 export const CONTACT_SECTION: SectionDef = {
   id: 'contact',
   title: 'Contact',
-  blurb: 'Required before any fill. These map straight onto ATS name/email/phone fields.',
+  blurb: '',
   fields: [
     { key: 'personal.first_name', label: 'First name', kind: 'text' },
     { key: 'personal.last_name', label: 'Last name', kind: 'text' },
@@ -38,7 +38,7 @@ export const CONTACT_SECTION: SectionDef = {
 export const LINKS_SECTION: SectionDef = {
   id: 'links',
   title: 'Links & role',
-  blurb: 'Used for LinkedIn/GitHub fields and “current company” questions.',
+  blurb: '',
   fields: [
     { key: 'personal.linkedin_url', label: 'LinkedIn URL', kind: 'url', span: 2 },
     { key: 'personal.github_url', label: 'GitHub URL', kind: 'url' },
@@ -53,7 +53,7 @@ export const LINKS_SECTION: SectionDef = {
 export const AUTOMATION_SECTION: SectionDef = {
   id: 'automation',
   title: 'Automation defaults',
-  blurb: 'Answer once — Zapply seeds the answer bank so common ATS questions fill themselves.',
+  blurb: '',
   fields: [
     {
       key: 'personal.referral_source',
@@ -87,7 +87,7 @@ export const AUTOMATION_SECTION: SectionDef = {
 export const PREFS_SECTION: SectionDef = {
   id: 'prefs',
   title: 'Search preferences',
-  blurb: 'Drive match scoring and work-auth answers.',
+  blurb: '',
   fields: [
     { key: 'preferences.titles', label: 'Target titles (comma-separated)', kind: 'text', span: 2 },
     { key: 'preferences.locations', label: 'Preferred locations', kind: 'text', span: 2 },

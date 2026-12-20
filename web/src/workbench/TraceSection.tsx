@@ -95,7 +95,7 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
     <Section
       title="Decision trail"
       actions={
-        <span className="wb-mono" style={{ fontSize: 'var(--text-12)', color: 'var(--ink-muted)' }}>
+        <span className="wb-mono" style={{ fontSize: 'var(--text-12)', color: 'var(--ink-3)' }}>
           {entries.length} {entries.length === 1 ? 'event' : 'events'}
         </span>
       }
@@ -117,13 +117,13 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
               className={`wb-trace-node ${isFallback ? 'fallback' : ''} ${isError ? 'error' : ''}`}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 'var(--text-14)', textTransform: 'capitalize' }}>
+                <strong style={{ fontSize: 'var(--text-15)', textTransform: 'capitalize' }}>
                   {t.stage.replace(/_/g, ' ')}
                 </strong>
                 <Chip tone={isFallback ? 'amber' : isError ? 'red' : 'forest'}>{t.status}</Chip>
                 <span
                   className="wb-mono"
-                  style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)', marginLeft: 'auto' }}
+                  style={{ fontSize: '11px', color: 'var(--ink-3)', marginLeft: 'auto' }}
                 >
                   {t.provider}
                   {t.model ? ` / ${t.model}` : ''} · {t.latency_ms}ms · {formatTime(t.created_at)}
@@ -132,7 +132,7 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
 
               {t.summary && <div style={{ fontSize: 'var(--text-13)', color: 'var(--ink)' }}>{t.summary}</div>}
               {t.rationale && (
-                <div style={{ fontSize: 'var(--text-13)', color: 'var(--ink-secondary)' }}>{t.rationale}</div>
+                <div style={{ fontSize: 'var(--text-13)', color: 'var(--ink-2)' }}>{t.rationale}</div>
               )}
 
               {(isFallback || isError) && originalErr && (
@@ -143,13 +143,13 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
               )}
 
               {evidence.length > 0 && (
-                <div style={{ fontSize: 'var(--text-12)', color: 'var(--ink-secondary)' }}>
+                <div style={{ fontSize: 'var(--text-12)', color: 'var(--ink-2)' }}>
                   <strong>Evidence:</strong> {evidence.join(' · ')}
                 </div>
               )}
 
               {rejected.length > 0 && (
-                <div style={{ fontSize: 'var(--text-12)', color: 'var(--ink-muted)' }}>
+                <div style={{ fontSize: 'var(--text-12)', color: 'var(--ink-3)' }}>
                   <strong>Rejected:</strong> {rejected.join(' · ')}
                 </div>
               )}
@@ -167,7 +167,7 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
                       background: 'transparent',
                       padding: 0,
                       fontSize: 'var(--text-12)',
-                      color: 'var(--ink-muted)',
+                      color: 'var(--ink-3)',
                     }}
                   >
                     {open ? (
@@ -183,10 +183,10 @@ export function TraceSection({ jobId, refreshSignal }: Props) {
                       style={{
                         margin: '6px 0 0',
                         padding: 'var(--space-2)',
-                        borderRadius: 'var(--radius-tight)',
+                        borderRadius: '8px',
                         background: 'var(--paper)',
-                        fontSize: 'var(--text-11)',
-                        color: 'var(--ink-secondary)',
+                        fontSize: '11px',
+                        color: 'var(--ink-2)',
                         overflowX: 'auto',
                         whiteSpace: 'pre-wrap',
                       }}

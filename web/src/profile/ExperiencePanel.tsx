@@ -36,7 +36,6 @@ function WorkCard({ profile, onChange }: Pick<PanelProps, 'profile' | 'onChange'
   return (
     <Card
       title="Work experience"
-      subtitle="Ground-truth roles used for matching and honest resume tailoring."
       actions={
         <Button
           size="sm"
@@ -104,7 +103,6 @@ function EducationCard({ profile, options, onChange }: PanelProps) {
   return (
     <Card
       title="Education"
-      subtitle="Degrees and graduation years for standard ATS education blocks."
       actions={
         <Button size="sm" onClick={() => onChange({ ...profile, education: [...schools, { ...EMPTY_SCHOOL }] })}>
           <Plus size={14} strokeWidth={1.5} />
@@ -152,7 +150,7 @@ function EducationCard({ profile, options, onChange }: PanelProps) {
 
 function SkillsCard({ profile, onChange }: Pick<PanelProps, 'profile' | 'onChange'>) {
   return (
-    <Card title="Skills" subtitle="Comma-separated. Used by the match scorer and resume tailoring.">
+    <Card title="Skills">
       <Field label="Skills">
         <Input
           value={csv(profile.skills)}

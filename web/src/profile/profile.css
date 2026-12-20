@@ -119,7 +119,7 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-card);
   background: var(--surface-raised);
-  box-shadow: var(--glass-ring);
+  box-shadow: var(--glass-ring), var(--shadow-xs);
   font-size: var(--text-13);
   color: var(--ink-2);
 }
@@ -169,7 +169,7 @@
   padding: var(--space-4);
   border-radius: var(--radius-card);
   background: var(--surface-raised);
-  box-shadow: var(--glass-ring);
+  box-shadow: var(--glass-ring), var(--shadow-sm);
   transition: box-shadow var(--dur-focus) var(--ease-focus);
 }
 
@@ -263,12 +263,12 @@
 }
 
 .pf-choice:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-xs);
 }
 
 .pf-choice[aria-checked='true'] {
   background: var(--forest-soft);
-  box-shadow: inset 0 0 0 1.5px var(--forest);
+  box-shadow: inset 0 0 0 1.5px var(--forest), var(--shadow-xs);
 }
 
 /* Accent swatches */

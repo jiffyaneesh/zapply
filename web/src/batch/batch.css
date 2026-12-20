@@ -43,7 +43,7 @@
   padding: var(--space-4);
   border-radius: var(--radius-card);
   background: var(--surface-raised);
-  box-shadow: var(--glass-ring);
+  box-shadow: var(--glass-ring), var(--shadow-sm);
 }
 
 .bt-card-head {

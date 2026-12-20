@@ -53,7 +53,6 @@ export function FillPlanSection({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Section
         title="Fill plan"
-        subtitle="Every form field and its source before submit."
         actions={
           <div className="wb-row-inline">
             {diffSummary && <Chip tone="forest">{diffSummary}</Chip>}

@@ -60,13 +60,13 @@ export function FirstRunChecklist({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <strong style={{ fontSize: 'var(--text-13)' }}>Workspace setup</strong>
-        <span className="wb-mono" style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>
+        <strong style={{ fontSize: 'var(--text-13)' }}>Setup</strong>
+        <span className="wb-mono" style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
           {completedCount}/3
         </span>
       </div>
 
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <li style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-13)' }}>
             <span
@@ -78,14 +78,14 @@ export function FirstRunChecklist({
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: hasKeys ? 'var(--forest)' : 'var(--paper)',
-                color: hasKeys ? 'var(--surface-raised)' : 'var(--ink-secondary)',
+                color: hasKeys ? 'var(--forest-ink)' : 'var(--ink-2)',
                 border: hasKeys ? 'none' : '1px solid var(--line-strong)',
               }}
             >
               {hasKeys ? <Check size={11} strokeWidth={2} /> : <KeyRound size={11} strokeWidth={1.5} />}
             </span>
-            <span style={{ fontWeight: activeStep === 1 ? 600 : 500, color: hasKeys ? 'var(--ink-muted)' : 'var(--ink)' }}>
-              1. LLM key
+            <span style={{ fontWeight: activeStep === 1 ? 600 : 500, color: hasKeys ? 'var(--ink-3)' : 'var(--ink)' }}>
+              LLM key
             </span>
           </div>
           {activeStep === 1 && (
@@ -134,7 +134,7 @@ export function FirstRunChecklist({
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: profileReady ? 'var(--forest)' : 'var(--paper)',
-                color: profileReady ? 'var(--surface-raised)' : 'var(--ink-secondary)',
+                color: profileReady ? 'var(--forest-ink)' : 'var(--ink-2)',
                 border: profileReady ? 'none' : '1px solid var(--line-strong)',
               }}
             >
@@ -143,22 +143,20 @@ export function FirstRunChecklist({
             <span
               style={{
                 fontWeight: activeStep === 2 ? 600 : 500,
-                color: profileReady ? 'var(--ink-muted)' : 'var(--ink)',
+                color: profileReady ? 'var(--ink-3)' : 'var(--ink)',
               }}
             >
-              2. Profile
+              Profile
             </span>
           </div>
           {activeStep === 2 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 26 }}>
-              <span style={{ fontSize: 'var(--text-12)', color: 'var(--ink-secondary)' }}>
-                Complete required candidate fields ({readiness?.blocking.length ?? 0} remaining).
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 26 }}>
+              <span style={{ fontSize: 'var(--text-12)', color: 'var(--ink-2)' }}>
+                Missing {readiness?.blocking.join(', ').toLowerCase() || 'fields'}
               </span>
-              <div>
-                <Button size="sm" variant="primary" onClick={onOpenProfile}>
-                  Complete profile
-                </Button>
-              </div>
+              <Button size="sm" variant="primary" onClick={onOpenProfile}>
+                Fix
+              </Button>
             </div>
           )}
         </li>
@@ -174,14 +172,14 @@ export function FirstRunChecklist({
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: hasJobs ? 'var(--forest)' : 'var(--paper)',
-                color: hasJobs ? 'var(--surface-raised)' : 'var(--ink-secondary)',
+                color: hasJobs ? 'var(--forest-ink)' : 'var(--ink-2)',
                 border: hasJobs ? 'none' : '1px solid var(--line-strong)',
               }}
             >
               {hasJobs ? <Check size={11} strokeWidth={2} /> : <RefreshCw size={11} strokeWidth={1.5} />}
             </span>
-            <span style={{ fontWeight: activeStep === 3 ? 600 : 500, color: hasJobs ? 'var(--ink-muted)' : 'var(--ink)' }}>
-              3. Crawl boards
+            <span style={{ fontWeight: activeStep === 3 ? 600 : 500, color: hasJobs ? 'var(--ink-3)' : 'var(--ink)' }}>
+              Crawl boards
             </span>
           </div>
           {activeStep === 3 && (
