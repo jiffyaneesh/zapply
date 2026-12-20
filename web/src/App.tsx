@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { api, type Job } from './api'
 import BatchPanel from './batch/BatchPanel'
 import { TourProvider } from './context/tour'
@@ -287,6 +288,7 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <TooltipProvider>
     <TourProvider view={view}>
     <div className="wb-shell">
@@ -389,21 +391,31 @@ export default function App() {
               />
             </main>
 
-            {wb.timelineOpen && (
-              <aside className="wb-timeline-pane wb-timeline-desktop" aria-label="Agent timeline">
-                <AgentTimeline
-                  traces={wb.traces}
-                  activeJobId={wb.busyJobId}
-                  selectedJobId={wb.selectedJob?.id ?? null}
-                  isActive={wb.isJobActive}
-                  onSelectJob={(jobId) => {
-                    wb.setSelectedJobId(jobId)
-                    wb.setRoleSegment(jobId, 'trace')
-                  }}
-                  onCollapse={() => wb.setTimelineOpen(false)}
-                />
-              </aside>
-            )}
+            <AnimatePresence initial={false}>
+              {wb.timelineOpen && (
+                <motion.aside
+                  key="desktop-timeline"
+                  className="wb-timeline-pane wb-timeline-desktop"
+                  aria-label="Agent timeline"
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 24 }}
+                  transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  <AgentTimeline
+                    traces={wb.traces}
+                    activeJobId={wb.busyJobId}
+                    selectedJobId={wb.selectedJob?.id ?? null}
+                    isActive={wb.isJobActive}
+                    onSelectJob={(jobId) => {
+                      wb.setSelectedJobId(jobId)
+                      wb.setRoleSegment(jobId, 'trace')
+                    }}
+                    onCollapse={() => wb.setTimelineOpen(false)}
+                  />
+                </motion.aside>
+              )}
+            </AnimatePresence>
 
             <Sheet open={mobileFocusOpen} onClose={() => setMobileFocusOpen(false)} label="Role focus">
               <div className="wb-focus">
@@ -544,5 +556,6 @@ export default function App() {
     </div>
     </TourProvider>
     </TooltipProvider>
+    </MotionConfig>
   )
 }

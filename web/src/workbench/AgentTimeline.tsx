@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, ChevronRight, PanelRightClose } from 'lucide-react'
 import type { TraceEntry } from '../api'
 import { Button, Chip } from '../ui'
@@ -227,25 +228,35 @@ export function AgentTimeline({
                         </span>
                       </button>
 
-                      {open && (
-                        <div
-                          style={{
-                            marginTop: 6,
-                            paddingTop: 6,
-                            borderTop: '1px solid var(--line)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 4,
-                            fontSize: 'var(--text-12)',
-                          }}
-                        >
-                          {t.rationale && <div style={{ color: 'var(--ink-secondary)' }}>{t.rationale}</div>}
-                          <div className="wb-mono" style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>
-                            {t.provider}
-                            {t.model ? ` / ${t.model}` : ''} · {formatShortTime(t.created_at)}
-                          </div>
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {open && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+                            style={{ overflow: 'hidden' }}
+                          >
+                            <div
+                              style={{
+                                marginTop: 6,
+                                paddingTop: 6,
+                                borderTop: '1px solid var(--line)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                                fontSize: 'var(--text-12)',
+                              }}
+                            >
+                              {t.rationale && <div style={{ color: 'var(--ink-secondary)' }}>{t.rationale}</div>}
+                              <div className="wb-mono" style={{ fontSize: 'var(--text-11)', color: 'var(--ink-muted)' }}>
+                                {t.provider}
+                                {t.model ? ` / ${t.model}` : ''} · {formatShortTime(t.created_at)}
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   )
                 })}

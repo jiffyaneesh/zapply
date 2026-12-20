@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Command } from 'cmdk'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Search } from 'lucide-react'
 import type { Job } from '../api'
 import { Kbd } from '../ui'
@@ -58,22 +59,32 @@ export function CommandPalette({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onOpenChange])
 
-  if (!open) return null
-
   const runAndClose = (fn: () => void) => {
     onOpenChange(false)
     fn()
   }
 
   return (
-    <div
-      className="wb-cmd-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onOpenChange(false)
-      }}
-    >
-      <Command className="wb-cmd-dialog" label="Command palette">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="wb-cmd-backdrop"
+          role="presentation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onOpenChange(false)
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: -8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <Command className="wb-cmd-dialog" label="Command palette">
         <div className="wb-cmd-input-wrap">
           <Search size={15} strokeWidth={1.5} style={{ color: 'var(--ink-muted)' }} />
           <Command.Input autoFocus placeholder="Jump to a role, action, or view…" />
@@ -182,7 +193,10 @@ export function CommandPalette({
             ))}
           </Command.Group>
         </Command.List>
-      </Command>
-    </div>
+            </Command>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

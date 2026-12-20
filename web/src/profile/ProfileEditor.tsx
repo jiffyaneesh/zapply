@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AlertCircle, CheckCircle2, FileText, Info, Save, Sparkles } from 'lucide-react'
 import { api, type Profile, type ProfileSchemaOptions, type Readiness } from '../api'
-import { Button } from '../ui'
+import { AnimatedTabs, Button } from '../ui'
 import { CvStylePanel } from './CvStylePanel'
 import { ExperiencePanel } from './ExperiencePanel'
 import { BasicsPanel, PreferencesPanel } from './FactsPanels'
@@ -114,13 +114,20 @@ export default function ProfileEditor({
 
       {readiness && <ReadinessBanner readiness={readiness} />}
 
-      <div className="pf-tabs" role="tablist" aria-label="Profile sections" data-tour="profile-tabs">
+      <AnimatedTabs
+        activeTab={tab}
+        className="pf-tabs"
+        role="tablist"
+        aria-label="Profile sections"
+        data-tour="profile-tabs"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             id={`pf-tab-${t.id}`}
+            data-tab={t.id}
             aria-selected={tab === t.id}
             aria-controls="pf-tabpanel"
             className="pf-tab"
@@ -130,7 +137,7 @@ export default function ProfileEditor({
             {t.id === 'basics' && hasBlocking && <span className="pf-tab-dot" aria-label="Needs attention" />}
           </button>
         ))}
-      </div>
+      </AnimatedTabs>
 
       <div id="pf-tabpanel" className="pf-tabpanel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`}>
         <AnimatePresence mode="wait" initial={false}>

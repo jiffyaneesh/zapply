@@ -616,6 +616,7 @@
 }
 
 .wb-seg-btn {
+  position: relative;
   height: 30px;
   padding: 0 var(--space-3);
   border: 0;
@@ -630,9 +631,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition:
-    background-color var(--dur-press) var(--ease-press),
-    color var(--dur-press) var(--ease-press);
+  transition: color var(--dur-press) var(--ease-press);
 }
 
 .wb-seg-btn:hover {
@@ -640,9 +639,22 @@
 }
 
 .wb-seg-btn.active {
-  background: var(--surface-raised);
   color: var(--ink);
-  box-shadow: var(--glass-ring);
+}
+
+.wb-seg-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--surface-raised);
+  box-shadow: var(--glass-ring), var(--shadow-xs);
+  z-index: 0;
+}
+
+.wb-seg-label,
+.wb-seg-count {
+  position: relative;
+  z-index: 1;
 }
 
 .wb-seg-count {
