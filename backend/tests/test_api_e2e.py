@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app.db import get_db, utcnow
 from app.main import create_app
 from app.profile.schema import Profile
+from tests.conftest import auth_headers, sign_in
 from tests.test_apply_forms import ASHBY_ANSWERS, LEVER_ANSWERS
 
 
@@ -19,6 +20,7 @@ from tests.test_apply_forms import ASHBY_ANSWERS, LEVER_ANSWERS
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("BATCH_DELAY_S", "0")
     with TestClient(create_app()) as test_client:
+        sign_in(test_client)
         yield test_client
 
 
@@ -39,9 +41,13 @@ def seed_job(apply_url: str, *, ats: str = "lever", external_id: str, score: int
         )
         job_id = int(cur.lastrowid)
         if score is not None:
+            user = conn.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()
             conn.execute(
-                "INSERT INTO matches (job_id, score, verdict, reasons_json, scored_at) VALUES (?, ?, 'strong', '[]', ?)",
-                (job_id, score, now),
+                """
+                INSERT INTO matches (user_id, job_id, score, verdict, reasons_json, scored_at)
+                VALUES (?, ?, ?, 'strong', '[]', ?)
+                """,
+                (user["id"], job_id, score, now),
             )
     return job_id
 
@@ -169,6 +175,8 @@ def test_batch_size_cap_and_candidates(client: TestClient, profile: Profile, fix
 def test_batch_aborts_after_consecutive_failures(client: TestClient, profile: Profile, monkeypatch):
     monkeypatch.setenv("BATCH_MAX_CONSECUTIVE_FAILURES", "2")
     with TestClient(create_app()) as strict:
+        strict.headers.update(auth_headers())
+        sign_in(strict)
         save_profile(strict, profile)
         broken = [
             seed_job("file:///nonexistent/form.html", external_id=f"x-{n}") for n in range(3)

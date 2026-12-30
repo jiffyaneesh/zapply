@@ -11,14 +11,54 @@ from app.profile.schema import Education, PersonalInfo, Preferences, Profile, Wo
 FIXTURES = Path(__file__).resolve().parents[1] / "data" / "fixtures"
 
 
+TEST_ORIGIN = "http://localhost:5173"
+TEST_PASSWORD = "river stone lantern path"
+TEST_EMAIL = "ada@example.com"
+
+
 @pytest.fixture(autouse=True)
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Every test gets its own SQLite file; the developer's real DB is never touched."""
     db_path = tmp_path / "zapply.db"
     monkeypatch.setenv("DATABASE_PATH", str(db_path))
+    monkeypatch.setenv("ZAPPLY_SECRET", "test-secret-not-for-production")
+    monkeypatch.setenv("ZAPPLY_PUBLIC_URL", TEST_ORIGIN)
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     assert get_settings().database_path == db_path
     init_db()
     return db_path
+
+
+def auth_headers() -> dict[str, str]:
+    return {"Origin": TEST_ORIGIN, "X-Zapply-Csrf": "1"}
+
+
+def token_from_mail(body: str) -> str:
+    marker = "#token="
+    if marker not in body:
+        raise AssertionError(f"mail has no token: {body}")
+    return body.split(marker, 1)[1].split()[0]
+
+
+def sign_in(client, email: str = TEST_EMAIL, password: str = TEST_PASSWORD) -> dict:
+    """Create a verified session. Safe to call again on a second client for the same account."""
+    from app.auth.mailer import enable_test_outbox
+
+    client.headers.update(auth_headers())
+    login = client.post("/api/auth/login", json={"email": email, "password": password})
+    if login.status_code == 200:
+        return login.json()
+    outbox = enable_test_outbox()
+    signed = client.post(
+        "/api/auth/signup",
+        json={"email": email, "password": password, "displayName": "Ada"},
+    )
+    assert signed.status_code == 202, signed.text
+    token = token_from_mail(outbox[-1]["body"])
+    verified = client.post("/api/auth/verify", json={"token": token})
+    assert verified.status_code == 200, verified.text
+    return verified.json()
 
 
 @pytest.fixture(autouse=True)

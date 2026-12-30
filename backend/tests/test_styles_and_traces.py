@@ -18,11 +18,13 @@ from app.main import create_app
 from app.profile.schema import CvStyle, Profile, WorkExperience, WritingStyle
 from app.tailor.pdf import render_resume_pdf
 from app.trace import redact_text
+from tests.conftest import sign_in
 
 
 @pytest.fixture
 def client() -> TestClient:
     with TestClient(create_app()) as test_client:
+        sign_in(test_client)
         yield test_client
 
 
@@ -237,8 +239,6 @@ def test_cover_letter_policy_never_skips_letter(client: TestClient, profile: Pro
 def test_llm_settings_masking_and_redaction(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    fake_env = tmp_path / ".env"
-    monkeypatch.setattr("app.llm.router._env_file_path", lambda: fake_env)
     monkeypatch.setenv("GROQ_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -257,6 +257,9 @@ def test_llm_settings_masking_and_redaction(
     assert data["groq_model"] == "llama-3.3-70b-versatile"
     assert "1234567890" not in json.dumps(data)
     assert data["groq_masked"].startswith("gsk_")
+    with get_db() as conn:
+        stored = conn.execute("SELECT groq_key_enc FROM user_llm").fetchone()["groq_key_enc"]
+    assert stored and "gsk_fake_test_key_1234567890" not in stored
 
     traces = client.get("/api/traces").json()
     assert "gsk_fake_test_key_1234567890" not in json.dumps(traces)
