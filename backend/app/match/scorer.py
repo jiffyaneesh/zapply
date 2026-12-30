@@ -204,32 +204,38 @@ def score_job(job: dict[str, Any], profile: Profile, *, use_llm: bool = True) ->
 
 
 def save_match(job_id: int, result: dict[str, Any]) -> None:
+    from app.auth.context import current_user_id
+
+    user_id = current_user_id()
     with get_db() as conn:
         conn.execute(
             """
-            INSERT INTO matches (job_id, score, verdict, reasons_json, scored_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(job_id) DO UPDATE SET
+            INSERT INTO matches (user_id, job_id, score, verdict, reasons_json, scored_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, job_id) DO UPDATE SET
               score = excluded.score,
               verdict = excluded.verdict,
               reasons_json = excluded.reasons_json,
               scored_at = excluded.scored_at
             """,
-            (job_id, result["score"], result["verdict"], dumps(result["reasons"]), utcnow()),
+            (user_id, job_id, result["score"], result["verdict"], dumps(result["reasons"]), utcnow()),
         )
 
 
 def score_unscored(profile: Profile, *, limit: int = 50, use_llm: bool = True) -> dict[str, Any]:
+    from app.auth.context import current_user_id
+
+    user_id = current_user_id()
     with get_db() as conn:
         rows = conn.execute(
             """
             SELECT j.* FROM jobs j
-            LEFT JOIN matches m ON m.job_id = j.id
+            LEFT JOIN matches m ON m.job_id = j.id AND m.user_id = ?
             WHERE m.id IS NULL
             ORDER BY j.updated_at DESC
             LIMIT ?
             """,
-            (limit,),
+            (user_id, limit),
         ).fetchall()
 
     scored = 0

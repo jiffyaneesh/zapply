@@ -7,7 +7,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.apply.batch import BatchBusy, BatchRunner
+from app.apply.batch import BatchBusy, BatchRegistry, BatchRunner
+from app.auth.context import current_user_id, user_scope
+from app.auth.paths import contained_file, user_root
 from app.apply.runner import (
     ApplyBlocked,
     answer_missing,
@@ -35,44 +37,35 @@ TailorMode = Literal["off", "honest", "aggressive"]
 
 
 def load_profile() -> Profile:
+    user_id = current_user_id()
     with get_db() as conn:
-        row = conn.execute("SELECT data_json FROM profile WHERE id = 1").fetchone()
+        row = conn.execute("SELECT data_json FROM profiles WHERE user_id = ?", (user_id,)).fetchone()
     if not row:
         return empty_profile()
     return Profile.model_validate(loads(row["data_json"]))
 
 
 def save_profile(profile: Profile) -> Profile:
+    user_id = current_user_id()
     with get_db() as conn:
         conn.execute(
             """
-            INSERT INTO profile (id, data_json, updated_at)
-            VALUES (1, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at
+            INSERT INTO profiles (user_id, data_json, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at
             """,
-            (dumps(profile.model_dump()), utcnow()),
+            (user_id, dumps(profile.model_dump()), utcnow()),
         )
     return profile
 
 
 @router.get("/health")
 def health() -> dict[str, Any]:
-    llm = get_llm()
+    """Public liveness. Catalog counts only — never LLM key status."""
     with get_db() as conn:
         jobs = conn.execute("SELECT COUNT(*) AS c FROM jobs").fetchone()["c"]
         companies = conn.execute("SELECT COUNT(*) AS c FROM companies").fetchone()["c"]
-        matches = conn.execute("SELECT COUNT(*) AS c FROM matches").fetchone()["c"]
-        tailors = conn.execute("SELECT COUNT(*) AS c FROM tailors").fetchone()["c"]
-        applies = conn.execute("SELECT COUNT(*) AS c FROM applies").fetchone()["c"]
-    return {
-        "ok": True,
-        "jobs": jobs,
-        "companies": companies,
-        "matches": matches,
-        "tailors": tailors,
-        "applies": applies,
-        "llm": llm.status(),
-    }
+    return {"ok": True, "jobs": jobs, "companies": companies}
 
 
 @router.get("/profile")
@@ -312,14 +305,15 @@ def list_jobs(
         params.append(ats)
     where = " AND ".join(clauses)
     params.extend([limit, offset])
+    user_id = current_user_id()
     with get_db() as conn:
         total = conn.execute(
             f"""
             SELECT COUNT(*) AS c FROM jobs j
-            LEFT JOIN matches m ON m.job_id = j.id
+            LEFT JOIN matches m ON m.job_id = j.id AND m.user_id = ?
             WHERE {where}
             """,
-            params[:-2],
+            [current_user_id(), *params[:-2]],
         ).fetchone()["c"]
         rows = conn.execute(
             f"""
@@ -327,12 +321,12 @@ def list_jobs(
                    j.url, j.apply_url, j.updated_at,
                    m.score, m.verdict, m.reasons_json
             FROM jobs j
-            LEFT JOIN matches m ON m.job_id = j.id
+            LEFT JOIN matches m ON m.job_id = j.id AND m.user_id = ?
             WHERE {where}
             ORDER BY COALESCE(m.score, -1) DESC, j.updated_at DESC
             LIMIT ? OFFSET ?
             """,
-            params,
+            [user_id, *params],
         ).fetchall()
     items = []
     for r in rows:
@@ -350,10 +344,10 @@ def get_job(job_id: int) -> dict[str, Any]:
             """
             SELECT j.*, m.score, m.verdict, m.reasons_json
             FROM jobs j
-            LEFT JOIN matches m ON m.job_id = j.id
+            LEFT JOIN matches m ON m.job_id = j.id AND m.user_id = ?
             WHERE j.id = ?
             """,
-            (job_id,),
+            (current_user_id(), job_id),
         ).fetchone()
     if not row:
         raise HTTPException(404, "job not found")
@@ -388,10 +382,10 @@ def create_application(body: dict[str, Any]) -> dict[str, Any]:
             raise HTTPException(404, "job not found")
         cur = conn.execute(
             """
-            INSERT INTO applications (job_id, status, notes, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO applications (user_id, job_id, status, notes, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (job_id, status, body.get("notes", ""), now, now),
+            (current_user_id(), job_id, status, body.get("notes", ""), now, now),
         )
         app_id = cur.lastrowid
         row = conn.execute("SELECT * FROM applications WHERE id = ?", (app_id,)).fetchone()
@@ -406,8 +400,10 @@ def list_applications() -> list[dict[str, Any]]:
             SELECT a.*, j.title, j.company, j.url, j.ats
             FROM applications a
             JOIN jobs j ON j.id = a.job_id
+            WHERE a.user_id = ?
             ORDER BY a.updated_at DESC
-            """
+            """,
+            (current_user_id(),),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -449,11 +445,11 @@ def create_tailor(
         conn.execute(
             """
             INSERT INTO tailors (
-              job_id, mode, status, original_json, tailored_json, cover_letter,
+              user_id, job_id, mode, status, original_json, tailored_json, cover_letter,
               cover_letter_needed, cover_letter_rationale, decisions_json, style_snapshot_json,
               diff_json, honesty_json, pdf_path, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(job_id) DO UPDATE SET
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, job_id) DO UPDATE SET
               mode = excluded.mode,
               status = excluded.status,
               original_json = excluded.original_json,
@@ -469,6 +465,7 @@ def create_tailor(
               updated_at = excluded.updated_at
             """,
             (
+                current_user_id(),
                 job_id,
                 result["mode"],
                 status,
@@ -487,24 +484,28 @@ def create_tailor(
             ),
         )
         # Also ensure an application row exists in tailored state
+        user_id = current_user_id()
         existing = conn.execute(
-            "SELECT id FROM applications WHERE job_id = ? ORDER BY id DESC LIMIT 1",
-            (job_id,),
+            "SELECT id FROM applications WHERE job_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1",
+            (job_id, user_id),
         ).fetchone()
         if existing:
             conn.execute(
-                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ?",
-                ("tailored", now, existing["id"]),
+                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                ("tailored", now, existing["id"], user_id),
             )
         else:
             conn.execute(
                 """
-                INSERT INTO applications (job_id, status, notes, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO applications (user_id, job_id, status, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (job_id, "tailored", "", now, now),
+                (user_id, job_id, "tailored", "", now, now),
             )
-        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM tailors WHERE job_id = ? AND user_id = ?",
+            (job_id, user_id),
+        ).fetchone()
     out = _tailor_row(row)
     out["company"] = job["company"]
     out["title"] = job["title"]
@@ -520,8 +521,12 @@ class TailorUpdateBody(BaseModel):
 def update_tailor(job_id: int, body: TailorUpdateBody) -> dict[str, Any]:
     """Save user edits to the tailored cover letter and/or re-render PDF with latest CV style."""
     now = utcnow()
+    user_id = current_user_id()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM tailors WHERE job_id = ? AND user_id = ?",
+            (job_id, user_id),
+        ).fetchone()
         if not row:
             raise HTTPException(404, "tailor not found")
         cover = row["cover_letter"] if body.cover_letter is None else body.cover_letter
@@ -534,7 +539,7 @@ def update_tailor(job_id: int, body: TailorUpdateBody) -> dict[str, Any]:
             tailored = tailored.model_copy(
                 update={"cv_style": master.cv_style, "personal": master.personal}
             )
-            dest = Path(pdf_path_str) if pdf_path_str else tailor_pdf_path(job_id)
+            dest = tailor_pdf_path(job_id)
             render_resume_pdf(tailored, dest)
             pdf_path_str = str(dest)
             tailored_json = dumps(tailored.model_dump())
@@ -551,17 +556,17 @@ def update_tailor(job_id: int, body: TailorUpdateBody) -> dict[str, Any]:
             """
             UPDATE tailors
             SET cover_letter = ?, cover_letter_needed = ?, tailored_json = ?, pdf_path = ?, updated_at = ?
-            WHERE job_id = ?
+            WHERE job_id = ? AND user_id = ?
             """,
-            (cover, cover_needed, tailored_json, pdf_path_str, now, job_id),
+            (cover, cover_needed, tailored_json, pdf_path_str, now, job_id, user_id),
         )
         updated = conn.execute(
             """
             SELECT t.*, j.title, j.company, j.url, j.ats
             FROM tailors t JOIN jobs j ON j.id = t.job_id
-            WHERE t.job_id = ?
+            WHERE t.job_id = ? AND t.user_id = ?
             """,
-            (job_id,),
+            (job_id, user_id),
         ).fetchone()
     if body.cover_letter is not None:
         record_trace(
@@ -577,8 +582,8 @@ def update_tailor(job_id: int, body: TailorUpdateBody) -> dict[str, Any]:
 
 @router.get("/tailors")
 def list_tailors(status: str | None = None) -> list[dict[str, Any]]:
-    clauses = ["1=1"]
-    params: list[Any] = []
+    clauses = ["t.user_id = ?"]
+    params: list[Any] = [current_user_id()]
     if status:
         clauses.append("t.status = ?")
         params.append(status)
@@ -605,9 +610,9 @@ def get_tailor(job_id: int) -> dict[str, Any]:
             SELECT t.*, j.title, j.company, j.url, j.ats
             FROM tailors t
             JOIN jobs j ON j.id = t.job_id
-            WHERE t.job_id = ?
+            WHERE t.job_id = ? AND t.user_id = ?
             """,
-            (job_id,),
+            (job_id, current_user_id()),
         ).fetchone()
     if not row:
         raise HTTPException(404, "tailor not found")
@@ -617,30 +622,34 @@ def get_tailor(job_id: int) -> dict[str, Any]:
 @router.post("/tailors/{job_id}/approve")
 def approve_tailor(job_id: int) -> dict[str, Any]:
     now = utcnow()
+    user_id = current_user_id()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM tailors WHERE job_id = ? AND user_id = ?",
+            (job_id, user_id),
+        ).fetchone()
         if not row:
             raise HTTPException(404, "tailor not found")
         conn.execute(
-            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ?",
-            ("approved", now, job_id),
+            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ? AND user_id = ?",
+            ("approved", now, job_id, user_id),
         )
         app_row = conn.execute(
-            "SELECT id FROM applications WHERE job_id = ? ORDER BY id DESC LIMIT 1",
-            (job_id,),
+            "SELECT id FROM applications WHERE job_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1",
+            (job_id, user_id),
         ).fetchone()
         if app_row:
             conn.execute(
-                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ?",
-                ("ready_apply", now, app_row["id"]),
+                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                ("ready_apply", now, app_row["id"], user_id),
             )
         row = conn.execute(
             """
             SELECT t.*, j.title, j.company, j.url, j.ats
             FROM tailors t JOIN jobs j ON j.id = t.job_id
-            WHERE t.job_id = ?
+            WHERE t.job_id = ? AND t.user_id = ?
             """,
-            (job_id,),
+            (job_id, user_id),
         ).fetchone()
     record_trace(
         job_id=job_id,
@@ -656,21 +665,25 @@ def approve_tailor(job_id: int) -> dict[str, Any]:
 @router.post("/tailors/{job_id}/reject")
 def reject_tailor(job_id: int) -> dict[str, Any]:
     now = utcnow()
+    user_id = current_user_id()
     with get_db() as conn:
-        row = conn.execute("SELECT id FROM tailors WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id FROM tailors WHERE job_id = ? AND user_id = ?",
+            (job_id, user_id),
+        ).fetchone()
         if not row:
             raise HTTPException(404, "tailor not found")
         conn.execute(
-            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ?",
-            ("rejected", now, job_id),
+            "UPDATE tailors SET status = ?, updated_at = ? WHERE job_id = ? AND user_id = ?",
+            ("rejected", now, job_id, user_id),
         )
         row = conn.execute(
             """
             SELECT t.*, j.title, j.company, j.url, j.ats
             FROM tailors t JOIN jobs j ON j.id = t.job_id
-            WHERE t.job_id = ?
+            WHERE t.job_id = ? AND t.user_id = ?
             """,
-            (job_id,),
+            (job_id, user_id),
         ).fetchone()
     record_trace(
         job_id=job_id,
@@ -687,16 +700,16 @@ def reject_tailor(job_id: int) -> dict[str, Any]:
 def download_tailor_pdf(job_id: int) -> FileResponse:
     with get_db() as conn:
         row = conn.execute(
-            "SELECT pdf_path, tailored_json FROM tailors WHERE job_id = ?", (job_id,)
+            "SELECT pdf_path, tailored_json FROM tailors WHERE job_id = ? AND user_id = ?",
+            (job_id, current_user_id()),
         ).fetchone()
     if not row or not row["pdf_path"]:
         raise HTTPException(404, "pdf not found")
-    path = Path(row["pdf_path"])
+    path = contained_file(Path(row["pdf_path"]), user_root())
+    if path is None:
+        raise HTTPException(404, "pdf not found")
     if not path.exists():
-        # regenerate
         tailored = Profile.model_validate(loads(row["tailored_json"]))
-        from app.tailor.pdf import render_resume_pdf
-
         render_resume_pdf(tailored, path)
     return FileResponse(
         path,
@@ -769,8 +782,10 @@ def list_applies() -> list[dict[str, Any]]:
             """
             SELECT a.*, j.title, j.company, j.ats, j.url
             FROM applies a JOIN jobs j ON j.id = a.job_id
+            WHERE a.user_id = ?
             ORDER BY a.updated_at DESC
-            """
+            """,
+            (current_user_id(),),
         ).fetchall()
     return [_apply_row(r) for r in rows]
 
@@ -782,9 +797,9 @@ def get_apply(job_id: int) -> dict[str, Any]:
             """
             SELECT a.*, j.title, j.company, j.ats, j.url
             FROM applies a JOIN jobs j ON j.id = a.job_id
-            WHERE a.job_id = ?
+            WHERE a.job_id = ? AND a.user_id = ?
             """,
-            (job_id,),
+            (job_id, current_user_id()),
         ).fetchone()
     if not row:
         raise HTTPException(404, "apply session not found")
@@ -843,12 +858,13 @@ def resolve_apply(job_id: int, body: dict[str, Any]) -> dict[str, Any]:
 def apply_screenshot(job_id: int) -> FileResponse:
     with get_db() as conn:
         row = conn.execute(
-            "SELECT screenshot_path FROM applies WHERE job_id = ?", (job_id,)
+            "SELECT screenshot_path FROM applies WHERE job_id = ? AND user_id = ?",
+            (job_id, current_user_id()),
         ).fetchone()
     if not row or not row["screenshot_path"]:
         raise HTTPException(404, "screenshot not found")
-    path = Path(row["screenshot_path"])
-    if not path.exists():
+    path = contained_file(Path(row["screenshot_path"]), user_root())
+    if path is None or not path.is_file():
         raise HTTPException(404, "screenshot file missing")
     return FileResponse(path, media_type="image/png", filename=f"apply-{job_id}.png")
 
@@ -863,8 +879,8 @@ class BatchRequest(BaseModel):
 
 
 def _batch_runner(request: Request) -> BatchRunner:
-    runner: BatchRunner = request.app.state.batch_runner
-    return runner
+    registry: BatchRegistry = request.app.state.batch_registry
+    return registry.for_user(current_user_id())
 
 
 @router.get("/batches/candidates")
@@ -879,13 +895,13 @@ def batch_candidates(
             f"""
             SELECT j.id, j.company, j.title, j.ats, j.location, m.score
             FROM jobs j
-            JOIN matches m ON m.job_id = j.id
-            LEFT JOIN applies a ON a.job_id = j.id
+            JOIN matches m ON m.job_id = j.id AND m.user_id = ?
+            LEFT JOIN applies a ON a.job_id = j.id AND a.user_id = ?
             WHERE m.score >= ? AND a.id IS NULL AND j.ats IN ({placeholders})
             ORDER BY m.score DESC, j.id
             LIMIT ?
             """,
-            (min_score, *SUPPORTED_ATS, limit),
+            (current_user_id(), current_user_id(), min_score, *SUPPORTED_ATS, limit),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -903,22 +919,26 @@ async def start_batch(body: BatchRequest, request: Request) -> dict[str, Any]:
     else:
         _require_ready_profile(load_profile())
 
+    user_id = current_user_id()
+
     async def work(job_id: int) -> tuple[str, str | None]:
-        try:
-            if body.kind == "fill":
-                row = await fill_application(
-                    job_id, seed_answer_bank(load_profile()), headless=body.headless
+        # The batch task outlives this request, so re-bind the owner explicitly.
+        with user_scope(user_id):
+            try:
+                if body.kind == "fill":
+                    row = await fill_application(
+                        job_id, seed_answer_bank(load_profile()), headless=body.headless
+                    )
+                    return row["status"], row.get("error") or f"{len(row['missing'])} missing"
+                row = await submit_application(
+                    job_id,
+                    seed_answer_bank(load_profile()),
+                    approval_code=body.approvals[job_id],
+                    headless=body.headless,
                 )
-                return row["status"], row.get("error") or f"{len(row['missing'])} missing"
-            row = await submit_application(
-                job_id,
-                seed_answer_bank(load_profile()),
-                approval_code=body.approvals[job_id],
-                headless=body.headless,
-            )
-            return row["status"], row.get("error")
-        except ApplyBlocked as exc:
-            return "skipped", str(exc)
+                return row["status"], row.get("error")
+            except ApplyBlocked as exc:
+                return "skipped", str(exc)
 
     try:
         batch = _batch_runner(request).start(body.kind, job_ids, work)

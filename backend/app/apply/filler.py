@@ -41,15 +41,28 @@ def _rx(text: str) -> re.Pattern[str]:
     return re.compile(text, re.I)
 
 
+_browser_slots: asyncio.Semaphore | None = None
+
+
+def _browser_limit() -> asyncio.Semaphore:
+    global _browser_slots
+    if _browser_slots is None:
+        from app.config import get_settings
+
+        _browser_slots = asyncio.Semaphore(max(1, get_settings().browser_concurrency))
+    return _browser_slots
+
+
 @asynccontextmanager
 async def _browser_page(headless: bool) -> AsyncIterator[Page]:
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=headless)
-        try:
-            context = await browser.new_context(viewport={"width": 1280, "height": 900})
-            yield await context.new_page()
-        finally:
-            await browser.close()
+    async with _browser_limit():
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=headless)
+            try:
+                context = await browser.new_context(viewport={"width": 1280, "height": 900})
+                yield await context.new_page()
+            finally:
+                await browser.close()
 
 
 async def _wait_for_form(page: Page) -> None:

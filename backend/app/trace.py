@@ -11,6 +11,7 @@ import logging
 import re
 from typing import Any
 
+from app.auth.context import current_user_id, optional_user_id
 from app.db import dumps, get_db, loads, utcnow
 
 logger = logging.getLogger(__name__)
@@ -66,11 +67,12 @@ def record_trace(
             cur = conn.execute(
                 """
                 INSERT INTO ai_traces (
-                  created_at, job_id, stage, provider, model, latency_ms,
+                  user_id, created_at, job_id, stage, provider, model, latency_ms,
                   status, summary, rationale, details_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    optional_user_id(),
                     now,
                     job_id,
                     stage,
@@ -122,6 +124,8 @@ def list_traces(
 ) -> list[dict[str, Any]]:
     clauses = ["1=1"]
     params: list[Any] = []
+    clauses.append("t.user_id = ?")
+    params.append(current_user_id())
     if job_id is not None:
         clauses.append("t.job_id = ?")
         params.append(job_id)

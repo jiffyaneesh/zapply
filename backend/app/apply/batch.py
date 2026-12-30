@@ -105,3 +105,23 @@ class BatchRunner:
         """Block until the current batch finishes (used by tests and shutdown)."""
         if self._task:
             await asyncio.gather(self._task, return_exceptions=True)
+
+
+class BatchRegistry:
+    """One sequential runner per signed-in user. Chromium slots stay process-wide."""
+
+    def __init__(self, delay_s: float, max_consecutive_failures: int):
+        self.delay_s = delay_s
+        self.max_consecutive_failures = max_consecutive_failures
+        self._runners: dict[int, BatchRunner] = {}
+
+    def for_user(self, user_id: int) -> BatchRunner:
+        runner = self._runners.get(user_id)
+        if runner is None:
+            runner = BatchRunner(self.delay_s, self.max_consecutive_failures)
+            self._runners[user_id] = runner
+        return runner
+
+    async def cancel_all(self) -> None:
+        for runner in list(self._runners.values()):
+            await runner.cancel()

@@ -5,7 +5,6 @@ from pathlib import Path
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
-from app.config import get_settings
 from app.profile.schema import Profile
 
 _ACCENT_RGB: dict[str, tuple[int, int, int]] = {
@@ -229,10 +228,12 @@ def render_resume_pdf(profile: Profile, dest: Path) -> Path:
 
 
 def tailor_pdf_path(job_id: int) -> Path:
-    settings = get_settings()
-    return settings.database_path.parent / "tailors" / f"job_{job_id}.pdf"
+    from app.auth.paths import tailor_dir
+
+    return tailor_dir() / f"job_{job_id}.pdf"
 
 
 def preview_pdf_path() -> Path:
-    settings = get_settings()
-    return settings.database_path.parent / "tailors" / "master_preview.pdf"
+    from app.auth.paths import tailor_dir
+
+    return tailor_dir() / "master_preview.pdf"

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from app.apply.filler import run_fill, run_submit
+from app.auth.context import current_user_id
 from app.config import get_settings
 from app.db import dumps, get_db, loads, utcnow
 from app.profile.schema import Profile
@@ -13,8 +14,9 @@ from app.trace import record_trace
 
 
 def _artifact_dir(job_id: int) -> Path:
-    settings = get_settings()
-    return settings.database_path.parent / "applies" / f"job_{job_id}"
+    from app.auth.paths import apply_dir
+
+    return apply_dir(job_id)
 
 
 def _load_job(job_id: int) -> dict[str, Any]:
@@ -31,8 +33,8 @@ def _load_materials(job_id: int, profile: Profile) -> tuple[Profile, str, Path]:
     use_profile = profile
     with get_db() as conn:
         tailor = conn.execute(
-            "SELECT * FROM tailors WHERE job_id = ? ORDER BY updated_at DESC LIMIT 1",
-            (job_id,),
+            "SELECT * FROM tailors WHERE job_id = ? AND user_id = ? ORDER BY updated_at DESC LIMIT 1",
+            (job_id, current_user_id()),
         ).fetchone()
     pdf_path = _artifact_dir(job_id) / "resume.pdf"
     if tailor:
@@ -54,14 +56,15 @@ def _load_materials(job_id: int, profile: Profile) -> tuple[Profile, str, Path]:
 
 def _save_apply(job_id: int, result: dict[str, Any]) -> dict[str, Any]:
     now = utcnow()
+    user_id = current_user_id()
     with get_db() as conn:
         conn.execute(
             """
             INSERT INTO applies (
-              job_id, status, filled_json, missing_json, screenshot_path,
+              user_id, job_id, status, filled_json, missing_json, screenshot_path,
               approval_code, error, apply_url, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(job_id) DO UPDATE SET
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, job_id) DO UPDATE SET
               status = excluded.status,
               filled_json = excluded.filled_json,
               missing_json = excluded.missing_json,
@@ -72,6 +75,7 @@ def _save_apply(job_id: int, result: dict[str, Any]) -> dict[str, Any]:
               updated_at = excluded.updated_at
             """,
             (
+                user_id,
                 job_id,
                 result["status"],
                 dumps(result.get("filled") or []),
@@ -85,29 +89,29 @@ def _save_apply(job_id: int, result: dict[str, Any]) -> dict[str, Any]:
             ),
         )
         app_row = conn.execute(
-            "SELECT id FROM applications WHERE job_id = ? ORDER BY id DESC LIMIT 1",
-            (job_id,),
+            "SELECT id FROM applications WHERE job_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1",
+            (job_id, user_id),
         ).fetchone()
         if app_row:
             conn.execute(
-                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ?",
-                (result["status"], now, app_row["id"]),
+                "UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                (result["status"], now, app_row["id"], user_id),
             )
         else:
             conn.execute(
                 """
-                INSERT INTO applications (job_id, status, notes, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO applications (user_id, job_id, status, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (job_id, result["status"], "", now, now),
+                (user_id, job_id, result["status"], "", now, now),
             )
         row = conn.execute(
             """
             SELECT a.*, j.title, j.company, j.ats, j.url
             FROM applies a JOIN jobs j ON j.id = a.job_id
-            WHERE a.job_id = ?
+            WHERE a.job_id = ? AND a.user_id = ?
             """,
-            (job_id,),
+            (job_id, user_id),
         ).fetchone()
     return _serialize(row)
 
@@ -130,8 +134,11 @@ NON_RETRYABLE = {"submitted", "unconfirmed", "submitting"}
 def submitted_today(conn: Any) -> int:
     today = utcnow()[:10]
     row = conn.execute(
-        "SELECT COUNT(*) AS n FROM applies WHERE status = 'submitted' AND substr(updated_at, 1, 10) = ?",
-        (today,),
+        """
+        SELECT COUNT(*) AS n FROM applies
+        WHERE user_id = ? AND status = 'submitted' AND substr(updated_at, 1, 10) = ?
+        """,
+        (current_user_id(), today),
     ).fetchone()
     return int(row["n"])
 
@@ -139,7 +146,10 @@ def submitted_today(conn: Any) -> int:
 async def fill_application(job_id: int, profile: Profile, *, headless: bool = True) -> dict[str, Any]:
     job = _load_job(job_id)
     with get_db() as conn:
-        existing = conn.execute("SELECT status FROM applies WHERE job_id = ?", (job_id,)).fetchone()
+        existing = conn.execute(
+            "SELECT status FROM applies WHERE job_id = ? AND user_id = ?",
+            (job_id, current_user_id()),
+        ).fetchone()
     if existing and existing["status"] in NON_RETRYABLE:
         # A refill would reset the row and re-arm submit: a duplicate application to the employer.
         raise ApplyBlocked(f"already {existing['status']}; verify on the employer site instead of refilling")
@@ -200,7 +210,10 @@ async def submit_application(
 ) -> dict[str, Any]:
     settings = get_settings()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM applies WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM applies WHERE job_id = ? AND user_id = ?",
+            (job_id, current_user_id()),
+        ).fetchone()
         sent_today = submitted_today(conn)
     if not row:
         raise ApplyBlocked("fill the application first")
@@ -251,8 +264,12 @@ async def submit_application(
 def _consume_approval_code(job_id: int) -> None:
     with get_db() as conn:
         conn.execute(
-            "UPDATE applies SET approval_code = NULL, status = 'submitting', updated_at = ? WHERE job_id = ?",
-            (utcnow(), job_id),
+            """
+            UPDATE applies
+            SET approval_code = NULL, status = 'submitting', updated_at = ?
+            WHERE job_id = ? AND user_id = ?
+            """,
+            (utcnow(), job_id, current_user_id()),
         )
 
 
@@ -262,13 +279,19 @@ def resolve_unconfirmed(job_id: int, *, was_submitted: bool) -> dict[str, Any] |
     was_submitted=True records it as submitted; False deletes the session so a fresh fill is allowed.
     """
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM applies WHERE job_id = ?", (job_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM applies WHERE job_id = ? AND user_id = ?",
+            (job_id, current_user_id()),
+        ).fetchone()
         if not row:
             raise ApplyBlocked("no apply session for this job")
         if row["status"] not in {"unconfirmed", "submitting"}:
             raise ApplyBlocked(f"status is {row['status']}; only unconfirmed or interrupted sessions can be resolved")
         if not was_submitted:
-            conn.execute("DELETE FROM applies WHERE job_id = ?", (job_id,))
+            conn.execute(
+                "DELETE FROM applies WHERE job_id = ? AND user_id = ?",
+                (job_id, current_user_id()),
+            )
             return None
     return _save_apply(
         job_id,
