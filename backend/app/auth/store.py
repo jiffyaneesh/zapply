@@ -79,7 +79,25 @@ def set_display_name(conn: sqlite3.Connection, user_id: int, name: str) -> None:
     )
 
 
+_OWNED_TABLES = (
+    "sessions",
+    "auth_tokens",
+    "oauth_accounts",
+    "profiles",
+    "user_llm",
+    "matches",
+    "tailors",
+    "applies",
+    "applications",
+    "ai_traces",
+)
+
+
 def delete_user(conn: sqlite3.Connection, user_id: int) -> None:
+    # Migrated databases added user_id without a foreign key, so cascade alone
+    # would leave personal rows behind. Table names are a fixed allowlist.
+    for table in _OWNED_TABLES:
+        conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 

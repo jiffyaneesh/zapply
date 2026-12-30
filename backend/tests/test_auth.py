@@ -110,3 +110,36 @@ def test_second_account_cannot_read_the_first_match():
         assert other_job["score"] is None
         assert other.get("/api/tailors").json() == []
         assert other.get("/api/applications").json() == []
+
+
+def test_verify_link_works_once_and_delete_removes_the_desk():
+    from app.auth.mailer import enable_test_outbox
+    from app.auth.paths import user_root
+
+    with TestClient(create_app()) as client:
+        client.headers.update(auth_headers())
+        outbox = enable_test_outbox()
+        client.post(
+            "/api/auth/signup",
+            json={"email": "once@example.com", "password": TEST_PASSWORD, "displayName": "Once"},
+        )
+        token = token_from_mail(outbox[-1]["body"])
+        first = client.post("/api/auth/verify", json={"token": token})
+        assert first.status_code == 200
+        user_id = first.json()["id"]
+        again = client.post("/api/auth/verify", json={"token": token})
+        assert again.status_code == 400
+        root = user_root(user_id)
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "note.txt").write_text("private", encoding="utf-8")
+        deleted = client.request(
+            "DELETE",
+            "/api/me",
+            json={"confirmEmail": "once@example.com", "password": TEST_PASSWORD},
+        )
+        assert deleted.status_code == 204
+        assert not root.exists()
+        assert client.get("/api/me").status_code == 401
+        with get_db() as conn:
+            leftover = conn.execute("SELECT COUNT(*) AS n FROM profiles WHERE user_id = ?", (user_id,)).fetchone()
+        assert leftover["n"] == 0

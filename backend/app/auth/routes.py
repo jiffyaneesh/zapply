@@ -10,6 +10,7 @@ User instruction: "For auth we will go with email/pass + verify, google auth."
 from __future__ import annotations
 
 import logging
+import shutil
 from datetime import datetime, timedelta, timezone
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
@@ -18,6 +19,8 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.auth import claim, mailer, store
+from app.auth.paths import user_root
+from app.llm.router import reset_llm
 from app.auth.security import (
     PASSWORD_MAX,
     PASSWORD_MIN,
@@ -486,7 +489,7 @@ def revoke_other_sessions(ctx: SessionContext = Depends(session_context)):
 
 
 @router.delete("/me", status_code=204)
-async def delete_me(body: DeleteAccountIn, ctx: SessionContext = Depends(session_context)):
+async def delete_me(body: DeleteAccountIn, request: Request, ctx: SessionContext = Depends(session_context)):
     if normalize_email(body.confirmEmail) != ctx.user["email"]:
         return error(400, "confirm_mismatch", "Type your account email exactly to confirm.")
     if ctx.user["password_hash"]:
@@ -504,9 +507,20 @@ async def delete_me(body: DeleteAccountIn, ctx: SessionContext = Depends(session
         created = datetime.fromisoformat(row["created_at"])
         if created < datetime.now(timezone.utc) - timedelta(minutes=15):
             return error(403, "reauth_required", "Sign in again with Google, then delete within 15 minutes.")
+    user_id = ctx.id
+    registry = getattr(request.app.state, "batch_registry", None)
+    if registry is not None:
+        await registry.for_user(user_id).cancel()
+    reset_llm()
     with get_db() as conn:
-        store.delete_user(conn, ctx.id)
-    log.warning("Account %s deleted by its owner.", ctx.id)
+        store.delete_user(conn, user_id)
+    artifact_root = user_root(user_id)
+    if artifact_root.exists():
+        try:
+            shutil.rmtree(artifact_root)
+        except OSError:
+            log.warning("Account %s deleted, but its files could not be removed.", user_id)
+    log.warning("Account %s deleted by its owner.", user_id)
     response = Response(status_code=204)
     clear_session_cookie(response)
     return response
