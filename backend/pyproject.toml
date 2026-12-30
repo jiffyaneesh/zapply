@@ -16,6 +16,10 @@ dependencies = [
     "lxml>=5.0.0",
     "fpdf2>=2.9.0",
     "playwright>=1.65.2",
+    "argon2-cffi>=23.1.0",
+    "authlib>=1.6.0",
+    "cryptography>=44.0.0",
+    "itsdangerous>=2.2.0",
 ]
 
 [project.scripts]

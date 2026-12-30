@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from app.config import ROOT, Settings, get_settings
+from app.auth.context import current_user_id, optional_user_id
+from app.auth.crypto import decrypt_secret, encrypt_secret
+from app.config import Settings, get_settings
+from app.db import get_db, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -284,56 +286,55 @@ def parse_json_object(text: str) -> dict[str, Any]:
     raise ValueError(f"LLM did not return JSON object: {text[:200]}")
 
 
-_llm: LLMRouter | None = None
+_routers: dict[int, LLMRouter] = {}
+
+
+def _user_settings(user_id: int) -> Settings:
+    base = get_settings()
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM user_llm WHERE user_id = ?", (user_id,)).fetchone()
+    if row is None:
+        return base.model_copy(update={"groq_api_key": "", "gemini_api_key": ""})
+    return base.model_copy(
+        update={
+            "groq_api_key": decrypt_secret(row["groq_key_enc"]),
+            "gemini_api_key": decrypt_secret(row["gemini_key_enc"]),
+            "groq_model": row["groq_model"] or base.groq_model,
+            "gemini_model": row["gemini_model"] or base.gemini_model,
+        }
+    )
 
 
 def get_llm() -> LLMRouter:
-    global _llm
-    if _llm is None:
-        _llm = LLMRouter()
-    return _llm
+    user_id = current_user_id()
+    router = _routers.get(user_id)
+    if router is None:
+        router = LLMRouter(_user_settings(user_id))
+        _routers[user_id] = router
+    return router
 
 
 def reset_llm() -> LLMRouter:
-    global _llm
-    _llm = LLMRouter(get_settings())
-    return _llm
+    user_id = optional_user_id()
+    if user_id is None:
+        _routers.clear()
+        return LLMRouter(get_settings().model_copy(update={"groq_api_key": "", "gemini_api_key": ""}))
+    _routers.pop(user_id, None)
+    return get_llm()
 
 
-def _env_file_path() -> Path:
-    return ROOT / ".env"
-
-
-def _write_env_updates(updates: dict[str, str | None], env_path: Path | None = None) -> Path:
-    """Atomically upsert/remove keys in .env while preserving unrelated entries."""
-    target = env_path or _env_file_path()
-    existing_lines: list[str] = []
-    if target.exists():
-        existing_lines = target.read_text(encoding="utf-8").splitlines()
-
-    remaining = dict(updates)
-    out_lines: list[str] = []
-    for line in existing_lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "=" not in line:
-            out_lines.append(line)
-            continue
-        key = line.split("=", 1)[0].strip()
-        if key in remaining:
-            val = remaining.pop(key)
-            if val is not None:
-                out_lines.append(f"{key}={val}")
-        else:
-            out_lines.append(line)
-
-    for key, val in remaining.items():
-        if val is not None:
-            out_lines.append(f"{key}={val}")
-
-    tmp = target.with_suffix(".env.tmp")
-    tmp.write_text("\n".join(out_lines).rstrip() + "\n", encoding="utf-8")
-    tmp.replace(target)
-    return target
+def _ensure_llm_row(user_id: int) -> None:
+    settings = get_settings()
+    with get_db() as conn:
+        row = conn.execute("SELECT user_id FROM user_llm WHERE user_id = ?", (user_id,)).fetchone()
+        if row is None:
+            conn.execute(
+                """
+                INSERT INTO user_llm (user_id, groq_key_enc, gemini_key_enc, groq_model, gemini_model, updated_at)
+                VALUES (?, NULL, NULL, ?, ?, ?)
+                """,
+                (user_id, settings.groq_model, settings.gemini_model, utcnow()),
+            )
 
 
 def get_llm_settings_public() -> dict[str, Any]:
@@ -355,36 +356,35 @@ def update_llm_settings(
     clear_gemini: bool = False,
     env_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Update local .env + process env and reset the active LLMRouter immediately."""
-    updates: dict[str, str | None] = {}
-
-    if clear_groq:
-        updates["GROQ_API_KEY"] = None
-        os.environ.pop("GROQ_API_KEY", None)
-    elif groq_api_key is not None and groq_api_key.strip():
-        clean = groq_api_key.strip().replace("\n", "").replace("\r", "")
-        updates["GROQ_API_KEY"] = clean
-        os.environ["GROQ_API_KEY"] = clean
-
-    if clear_gemini:
-        updates["GEMINI_API_KEY"] = None
-        os.environ.pop("GEMINI_API_KEY", None)
-    elif gemini_api_key is not None and gemini_api_key.strip():
-        clean = gemini_api_key.strip().replace("\n", "").replace("\r", "")
-        updates["GEMINI_API_KEY"] = clean
-        os.environ["GEMINI_API_KEY"] = clean
-
-    if groq_model is not None and groq_model.strip():
-        clean = groq_model.strip().replace("\n", "").replace("\r", "")
-        updates["GROQ_MODEL"] = clean
-        os.environ["GROQ_MODEL"] = clean
-
-    if gemini_model is not None and gemini_model.strip():
-        clean = gemini_model.strip().replace("\n", "").replace("\r", "")
-        updates["GEMINI_MODEL"] = clean
-        os.environ["GEMINI_MODEL"] = clean
-
-    if updates:
-        _write_env_updates(updates, env_path=env_path)
+    """Store this user's keys encrypted. Host .env is never rewritten."""
+    _ = env_path
+    user_id = current_user_id()
+    _ensure_llm_row(user_id)
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM user_llm WHERE user_id = ?", (user_id,)).fetchone()
+        groq_enc = row["groq_key_enc"]
+        gemini_enc = row["gemini_key_enc"]
+        groq_model_value = row["groq_model"]
+        gemini_model_value = row["gemini_model"]
+        if clear_groq:
+            groq_enc = None
+        elif groq_api_key is not None and groq_api_key.strip():
+            groq_enc = encrypt_secret(groq_api_key.strip().replace("\n", "").replace("\r", ""))
+        if clear_gemini:
+            gemini_enc = None
+        elif gemini_api_key is not None and gemini_api_key.strip():
+            gemini_enc = encrypt_secret(gemini_api_key.strip().replace("\n", "").replace("\r", ""))
+        if groq_model is not None and groq_model.strip():
+            groq_model_value = groq_model.strip().replace("\n", "").replace("\r", "")
+        if gemini_model is not None and gemini_model.strip():
+            gemini_model_value = gemini_model.strip().replace("\n", "").replace("\r", "")
+        conn.execute(
+            """
+            UPDATE user_llm
+            SET groq_key_enc = ?, gemini_key_enc = ?, groq_model = ?, gemini_model = ?, updated_at = ?
+            WHERE user_id = ?
+            """,
+            (groq_enc, gemini_enc, groq_model_value, gemini_model_value, utcnow(), user_id),
+        )
     reset_llm()
     return get_llm_settings_public()
