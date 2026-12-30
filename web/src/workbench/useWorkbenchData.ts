@@ -6,6 +6,7 @@ import {
   type BatchSnapshot,
   type Health,
   type Job,
+  type LlmSettings,
   type Profile,
   type Readiness,
   type Tailor,
@@ -41,6 +42,7 @@ function loadSegments(): Record<number, RoleSegment> {
 export function useWorkbenchData() {
   const [booted, setBooted] = useState(false)
   const [health, setHealth] = useState<Health | null>(null)
+  const [llm, setLlm] = useState<LlmSettings | null>(null)
   const [readiness, setReadiness] = useState<Readiness | null>(null)
   const [profile, setProfile] = useState<Profile>(emptyProfile)
   const [jobs, setJobs] = useState<Job[]>([])
@@ -103,9 +105,10 @@ export function useWorkbenchData() {
   }, [])
 
   const refreshHealth = useCallback(async () => {
-    const [h, r] = await Promise.all([api.health(), api.readiness()])
+    const [h, r, settings] = await Promise.all([api.health(), api.readiness(), api.getLlmSettings()])
     setHealth(h)
     setReadiness(r)
+    setLlm(settings)
   }, [])
 
   const refreshJobs = useCallback(async () => {
@@ -239,6 +242,7 @@ export function useWorkbenchData() {
   return {
     booted,
     health,
+    llm,
     readiness,
     profile,
     setProfile,

@@ -8,6 +8,7 @@ import {
   PanelRightOpen,
   Sun,
   UserRound,
+  KeyRound,
 } from 'lucide-react'
 import { GuideToggle } from '@/components/tour/GuideToggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui'
@@ -49,6 +50,7 @@ export function NavRail({
     { id: 'batch', label: 'Batch', icon: Layers },
     { id: 'timeline', label: 'Timeline', icon: Activity, mobileOnly: true },
     { id: 'profile', label: 'Profile', icon: UserRound, badge: profileAttention },
+    { id: 'account', label: 'Account', icon: KeyRound },
   ]
 
   return (

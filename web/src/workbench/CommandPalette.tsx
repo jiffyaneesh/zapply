@@ -150,6 +150,9 @@ export function CommandPalette({
               <span>Go to Profile</span>
               <Kbd>G P</Kbd>
             </Command.Item>
+            <Command.Item onSelect={() => runAndClose(() => onNavigate('account'))}>
+              <span>Go to Account</span>
+            </Command.Item>
             {selectedJob && (
               <>
                 <Command.Item onSelect={() => runAndClose(() => onSelectSegment('match'))}>

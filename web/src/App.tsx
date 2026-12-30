@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { api, type Job } from './api'
+import { AccountPage } from './auth/AccountPage'
 import BatchPanel from './batch/BatchPanel'
 import { TourProvider } from './context/tour'
 import ProfileEditor from './profile/ProfileEditor'
@@ -347,6 +348,7 @@ export default function App() {
               checklist={
                 <FirstRunChecklist
                   health={wb.health}
+                  llm={wb.llm}
                   readiness={wb.readiness}
                   busy={wb.busy}
                   onSaveKey={async (provider, key) => {
@@ -480,6 +482,8 @@ export default function App() {
             />
           </main>
         )}
+
+        {view === 'account' && <AccountPage />}
 
         {view === 'profile' && (
           <main className="wb-scroll-page" aria-label="Profile and settings">

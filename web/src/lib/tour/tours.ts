@@ -139,6 +139,18 @@ export const SCREEN_TOURS: Record<NavView, ScreenTour> = {
       },
     ],
   },
+  account: {
+    id: 'account',
+    label: 'Account',
+    steps: [
+      {
+        id: 'ac-intro',
+        title: 'Your desk, your sessions',
+        description:
+          'Change the name on this account, rotate the password, and sign out other browsers. Deleting the account removes this desk only.',
+      },
+    ],
+  },
   timeline: {
     id: 'timeline',
     label: 'Agent timeline',

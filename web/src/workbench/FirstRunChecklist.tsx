@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Check, KeyRound, RefreshCw, User } from 'lucide-react'
-import type { Health, Readiness } from '../api'
+import type { Health, LlmSettings, Readiness } from '../api'
 import { Button, Input, Select } from '../ui'
 
 type Props = {
   health: Health | null
+  llm: LlmSettings | null
   readiness: Readiness | null
   busy: string
   onSaveKey: (provider: 'groq' | 'gemini', key: string) => Promise<void>
@@ -14,6 +15,7 @@ type Props = {
 
 export function FirstRunChecklist({
   health,
+  llm,
   readiness,
   busy,
   onSaveKey,
@@ -24,7 +26,7 @@ export function FirstRunChecklist({
   const [apiKey, setApiKey] = useState('')
   const [savingKey, setSavingKey] = useState(false)
 
-  const hasKeys = Boolean(health?.llm.groq || health?.llm.gemini)
+  const hasKeys = Boolean(llm?.groq || llm?.gemini)
   const profileReady = Boolean(readiness?.ready)
   const hasJobs = (health?.jobs ?? 0) > 0
 

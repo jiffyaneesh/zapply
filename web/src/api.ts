@@ -1,14 +1,53 @@
 const BASE = '/api'
 
+export class ApiError extends Error {
+  status: number
+  code: string
+
+  constructor(status: number, message: string, code = '') {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+let onUnauthorized: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler
+}
+
+function readError(text: string, fallback: string): { message: string; code: string } {
+  if (!text) return { message: fallback, code: '' }
+  try {
+    const parsed = JSON.parse(text) as { message?: string; detail?: unknown; code?: string }
+    if (typeof parsed.message === 'string') return { message: parsed.message, code: parsed.code || '' }
+    if (typeof parsed.detail === 'string') return { message: parsed.detail, code: '' }
+  } catch {
+    /* plain text */
+  }
+  return { message: text, code: '' }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method || 'GET').toUpperCase()
+  const headers = new Headers(init?.headers)
+  if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (method !== 'GET' && method !== 'HEAD') headers.set('X-Zapply-Csrf', '1')
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     ...init,
+    headers,
+    credentials: 'include',
   })
+  if (res.status === 401 && !path.startsWith('/auth/') && path !== '/me') {
+    onUnauthorized?.()
+  }
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(text || res.statusText)
+    const parsed = readError(text, res.statusText)
+    throw new ApiError(res.status, parsed.message, parsed.code)
   }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
@@ -163,10 +202,32 @@ export type Health = {
   ok: boolean
   jobs: number
   companies: number
-  matches: number
-  tailors?: number
-  applies?: number
-  llm: { groq: boolean; gemini: boolean; groq_model: string; gemini_model: string }
+}
+
+export type Account = {
+  id: number
+  email: string
+  emailVerified: boolean
+  displayName: string
+  hasPassword: boolean
+  providers: string[]
+  createdAt: string
+}
+
+export type AuthConfig = {
+  googleEnabled: boolean
+  hosted: boolean
+  passwordMin: number
+  passwordMax: number
+}
+
+export type SessionInfo = {
+  id: string
+  current: boolean
+  createdAt: string
+  lastSeenAt: string
+  userAgent: string
+  ip: string
 }
 
 export type ApplyField = {
@@ -271,6 +332,30 @@ export type Tailor = {
 
 export const api = {
   health: () => req<Health>('/health'),
+  authConfig: () => req<AuthConfig>('/auth/config'),
+  me: () => req<Account>('/me'),
+  signup: (body: { email: string; password: string; displayName: string }) =>
+    req<{ ok: boolean }>('/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
+  verify: (token: string) =>
+    req<Account>('/auth/verify', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: (email: string) =>
+    req<{ ok: boolean }>('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
+  login: (body: { email: string; password: string }) =>
+    req<Account>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  logout: () => req<void>('/auth/logout', { method: 'POST' }),
+  forgot: (email: string) =>
+    req<{ ok: boolean }>('/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    req<void>('/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  updateMe: (displayName: string) =>
+    req<Account>('/me', { method: 'PATCH', body: JSON.stringify({ displayName }) }),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    req<void>('/me/password', { method: 'POST', body: JSON.stringify(body) }),
+  sessions: () => req<SessionInfo[]>('/me/sessions'),
+  revokeSession: (id: string) => req<void>(`/me/sessions/${id}`, { method: 'DELETE' }),
+  revokeOtherSessions: () => req<{ revoked: number }>('/me/sessions/revoke-others', { method: 'POST' }),
+  deleteAccount: (body: { confirmEmail: string; password: string }) =>
+    req<void>('/me', { method: 'DELETE', body: JSON.stringify(body) }),
   getProfile: () => req<Profile>('/profile'),
   putProfile: (body: Profile) =>
     req<Profile>('/profile', { method: 'PUT', body: JSON.stringify(body) }),

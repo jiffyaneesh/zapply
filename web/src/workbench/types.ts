@@ -1,6 +1,6 @@
 import type { Profile } from '../api'
 
-export type NavView = 'workbench' | 'batch' | 'profile' | 'timeline'
+export type NavView = 'workbench' | 'batch' | 'profile' | 'timeline' | 'account'
 export type RoleSegment = 'match' | 'fill' | 'resume' | 'letter' | 'trace'
 export type SortMode = 'match' | 'company'
 export type TailorMode = 'off' | 'honest' | 'aggressive'
