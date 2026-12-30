@@ -9,6 +9,8 @@ backend/data/zapply.db
 backend/data/*.db
 backend/data/tailors/
 backend/data/applies/
+backend/data/users/
+backend/data/.zapply_secret
 backend/.venv/
 web/node_modules/
 web/dist/
