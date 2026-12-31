@@ -353,12 +353,12 @@ async def reset(body: ResetIn, request: Request):
 
 
 @router.get("/auth/google/start")
-async def google_start(request: Request, next: str = "/"):
+async def google_start(request: Request, next: str = "/app"):
     settings = get_settings()
     public = settings.zapply_public_url.rstrip("/")
     if not settings.google_enabled:
         return RedirectResponse(f"{public}/login?error=google_disabled", status_code=303)
-    request.session["auth_next"] = safe_next(next)
+    request.session["auth_next"] = safe_next(next, "/app")
     try:
         return await _google_client().authorize_redirect(request, _callback_url())
     except Exception as exc:
@@ -394,7 +394,7 @@ async def google_callback(request: Request):
     fail = RedirectResponse(f"{public}/login?error=google", status_code=303)
     if not settings.google_enabled:
         return fail
-    next_path = safe_next(request.session.pop("auth_next", None))
+    next_path = safe_next(request.session.pop("auth_next", None), "/app")
     try:
         token = await _google_client().authorize_access_token(request)
     except OAuthError as exc:
