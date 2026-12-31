@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Open the origin in `ZAPPLY_PUBLIC_URL` (default http://localhost:5173). If that port is taken, run Vite on 5180 and set `ZAPPLY_PUBLIC_URL=http://127.0.0.1:5180`.
+Open the origin in `ZAPPLY_PUBLIC_URL` (default http://localhost:5173). The public page is `/`. After sign-in, the workbench is `/app`. If that port is taken, run Vite on 5180 and set `ZAPPLY_PUBLIC_URL=http://127.0.0.1:5180`.
 
 Create an account with email and password, then confirm the link. Without SMTP, the API log prints the link. Google sign-in appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. The first verified account inherits any profile and matches from before accounts existed. Each later account starts empty. Groq and Gemini keys saved in the profile belong to that account; host `.env` keys seed only the first account.
 
