@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { api, ApiError, type Account, type AuthConfig } from '../api'
+import { WORKBENCH_PATH } from '../landing/paths'
 import { Button, Input, Label, useTheme } from '../ui'
+import { useDocumentScroll } from '../ui/documentScroll'
 import { useSession } from './session'
 import './auth.css'
 
@@ -59,11 +61,12 @@ function hashToken() {
 }
 
 function safeNext(raw: string | null) {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/'
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw === '/') return WORKBENCH_PATH
   return raw
 }
 
 export function AuthScreen({ mode }: { mode: AuthMode }) {
+  useDocumentScroll()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { account, setAccount } = useSession()
@@ -89,7 +92,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
 
   useEffect(() => {
     if (account && (mode === 'login' || mode === 'signup' || mode === 'verify')) {
-      navigate(next === '/' || mode === 'verify' ? '/' : next, { replace: true })
+      navigate(next === WORKBENCH_PATH || mode === 'verify' ? WORKBENCH_PATH : next, { replace: true })
     }
   }, [account, mode, navigate, next])
 
@@ -109,7 +112,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       .then((user) => {
         if (cancelled) return
         setAccount(user)
-        navigate('/', { replace: true })
+        navigate(WORKBENCH_PATH, { replace: true })
       })
       .catch((err: unknown) => {
         if (cancelled) return
@@ -351,6 +354,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           )}
 
           <nav className="auth-links" aria-label="Account">
+            <Link to="/">Zapply</Link>
             {mode !== 'login' && !resetDone && <Link to="/login">Sign in</Link>}
             {mode !== 'signup' && <Link to="/signup">Create account</Link>}
             {mode !== 'forgot' && mode !== 'reset' && <Link to="/forgot">Forgot password</Link>}
