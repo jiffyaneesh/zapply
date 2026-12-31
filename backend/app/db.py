@@ -187,6 +187,11 @@ CREATE TABLE IF NOT EXISTS ai_traces (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+"""
+
+# Indexes run after migrations. A pre-accounts matches table has no user_id,
+# and CREATE TABLE IF NOT EXISTS does not add that column.
+INDEXES = """
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company);
 CREATE INDEX IF NOT EXISTS idx_jobs_ats ON jobs(ats);
 CREATE INDEX IF NOT EXISTS idx_matches_score ON matches(score DESC);
@@ -301,6 +306,7 @@ def _migrate_owned_tables(conn: sqlite3.Connection) -> None:
         for table, create_sql in rebuilds.items():
             if table not in tables or "user_id" in _columns(conn, table):
                 continue
+            conn.execute(f"DROP TABLE IF EXISTS {table}_new")
             conn.execute(create_sql)
             cols = copy_cols[table]
             conn.execute(
@@ -340,6 +346,7 @@ def init_db(conn: sqlite3.Connection | None = None) -> None:
     try:
         conn.executescript(SCHEMA)
         _ensure_migrations(conn)
+        conn.executescript(INDEXES)
         conn.commit()
     finally:
         if own:
