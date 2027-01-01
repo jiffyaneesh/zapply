@@ -1,21 +1,47 @@
-import { useEffect, type RefObject } from 'react'
+import { type RefObject } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
-import { animate, onScroll, splitText, stagger, type JSAnimation } from 'animejs'
-import type { TextSplitter } from 'animejs'
+import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
+import { ROLE_SCORE, chapterFromProgress, type ChapterId } from './holdMock'
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText)
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, MotionPathPlugin)
 
-export function useLandingMotion(root: RefObject<HTMLElement | null>, reduced: boolean) {
+type LandingMotionOptions = {
+  reduced: boolean
+  desktop: boolean
+  onChapter: (chapter: ChapterId) => void
+  onProgress: (progress: number) => void
+  onExplode?: (explode: number) => void
+}
+
+export function useLandingMotion(root: RefObject<HTMLElement | null>, options: LandingMotionOptions) {
+  const { reduced, desktop, onChapter, onProgress, onExplode } = options
+
   useGSAP(
     () => {
       const scope = root.current
-      if (!scope || reduced) return
+      if (!scope) return
 
+      if (reduced) {
+        onProgress(1)
+        onExplode?.(1)
+        onChapter('approve')
+        return
+      }
+
+      if (!desktop) {
+        onProgress(0.2)
+        onExplode?.(0.35)
+        onChapter('discover')
+        return
+      }
+
+      // 1. Monumental SplitText hero & section reveals
       const splits: SplitText[] = []
-      const revealHeading = (heading: HTMLElement, scroll: boolean) => {
+      scope.querySelectorAll<HTMLElement>('[data-split]').forEach((heading) => {
+        const isHero = heading.id === 'lp-title'
         const split = SplitText.create(heading, {
           type: 'lines, words',
           mask: 'lines',
@@ -23,40 +49,55 @@ export function useLandingMotion(root: RefObject<HTMLElement | null>, reduced: b
           autoSplit: true,
           onSplit(self) {
             return gsap.from(self.words, {
-              yPercent: 110,
-              duration: 0.9,
-              stagger: 0.035,
+              yPercent: 115,
+              opacity: 0,
+              duration: isHero ? 0.95 : 0.78,
+              stagger: isHero ? 0.035 : 0.025,
               ease: 'power3.out',
-              scrollTrigger: scroll
-                ? {
+              scrollTrigger: isHero
+                ? undefined
+                : {
                     trigger: heading,
-                    start: 'top 82%',
-                    toggleActions: 'play none none none',
-                  }
-                : undefined,
+                    start: 'top 86%',
+                    once: true,
+                  },
             })
           },
         })
         splits.push(split)
+      })
+
+      // 2. ZettaJoule-inspired Expanding Video Portal (#thesis)
+      const portal = scope.querySelector<HTMLElement>('.lp-portal-frame')
+      if (portal) {
+        gsap.fromTo(
+          portal,
+          { scale: 0.84, borderRadius: '20px' },
+          {
+            scale: 1,
+            borderRadius: '4px',
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '.lp-thesis',
+              start: 'top 85%',
+              end: 'center center',
+              scrub: 0.6,
+            },
+          },
+        )
       }
 
-      scope.querySelectorAll<HTMLElement>('[data-split]').forEach((heading) => {
-        revealHeading(heading, false)
-      })
-      scope.querySelectorAll<HTMLElement>('[data-split-scroll]').forEach((heading) => {
-        revealHeading(heading, true)
-      })
-
-      gsap.utils.toArray<HTMLElement>('[data-parallax]').forEach((node) => {
-        const distance = Number(node.dataset.parallax ?? '12')
+      // 3. Asymmetric Constellation Cards — staggered parallax depths
+      scope.querySelectorAll<HTMLElement>('[data-parallax-y]').forEach((card) => {
+        const shift = Number(card.dataset.parallaxY ?? '36')
         gsap.fromTo(
-          node,
-          { yPercent: -distance },
+          card,
+          { y: shift },
           {
-            yPercent: distance,
+            y: -shift,
             ease: 'none',
             scrollTrigger: {
-              trigger: node.parentElement ?? node,
+              trigger: card.closest('.lp-constellation') ?? card,
               start: 'top bottom',
               end: 'bottom top',
               scrub: true,
@@ -65,172 +106,138 @@ export function useLandingMotion(root: RefObject<HTMLElement | null>, reduced: b
         )
       })
 
-      gsap.utils.toArray<HTMLElement>('[data-drift]').forEach((node) => {
-        const distance = Number(node.dataset.drift ?? '10')
+      // Subtle leak / ambient glow parallax
+      const leak = scope.querySelector<HTMLElement>('[data-parallax]')
+      if (leak) {
         gsap.fromTo(
-          node,
-          { xPercent: -distance },
+          leak,
+          { yPercent: -10 },
           {
-            xPercent: distance,
+            yPercent: 10,
             ease: 'none',
             scrollTrigger: {
-              trigger: node.parentElement ?? node,
+              trigger: leak.parentElement ?? leak,
               start: 'top bottom',
               end: 'bottom top',
               scrub: true,
             },
           },
         )
-      })
+      }
 
-      gsap.to('.lp-rail-ink', {
-        scaleY: 1,
-        ease: 'none',
+      // 4. Pinned 5-Stage Exploded Engine (#loop)
+      const story = scope.querySelector<HTMLElement>('.lp-story')
+      const pin = scope.querySelector<HTMLElement>('.lp-pin')
+      if (!story || !pin) return
+
+      const scoreRing = scope.querySelector<SVGCircleElement>('.lp-score-fill')
+      const scoreValue = scope.querySelector<HTMLElement>('.lp-score-value')
+      const circumference = scoreRing ? Number(scoreRing.dataset.circumference ?? '0') : 0
+
+      const timeline = gsap.timeline({
+        defaults: { ease: 'none' },
         scrollTrigger: {
-          trigger: scope,
+          trigger: story,
           start: 'top top',
-          end: 'bottom bottom',
-          scrub: true,
+          end: '+=4600',
+          pin: pin,
+          scrub: 0.4,
+          anticipatePin: 1,
+          onUpdate(self) {
+            onProgress(self.progress)
+            onExplode?.(Math.min(1, self.progress * 1.35))
+            onChapter(chapterFromProgress(self.progress))
+          },
+          onRefresh(self) {
+            onProgress(self.progress)
+            onExplode?.(Math.min(1, self.progress * 1.35))
+            onChapter(chapterFromProgress(self.progress))
+          },
         },
       })
 
-      gsap.fromTo(
-        '.lp-loop-thread-ink',
-        { scaleX: 0 },
-        {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#loop',
-            start: 'top 72%',
-            end: 'bottom 36%',
-            scrub: true,
+      timeline
+        .addLabel('discover', 0)
+        .fromTo(
+          '.lp-fly-card',
+          { x: 0, y: 0, rotate: -8, autoAlpha: 1 },
+          {
+            duration: 0.82,
+            motionPath: {
+              path: [
+                { x: 0, y: 0 },
+                { x: 72, y: -18 },
+                { x: 168, y: 6 },
+              ],
+              curviness: 1.35,
+            },
+            rotate: 0,
           },
-        },
-      )
-
-      const media = gsap.matchMedia()
-      media.add('(min-width: 901px)', () => {
-        const stage = scope.querySelector('.lp-loop-stage')
-        if (!stage) return
-        const steps = gsap.utils.toArray<HTMLElement>('.lp-loop li')
-        gsap.timeline({
-          scrollTrigger: {
-            trigger: '.lp-loop-pin',
-            start: 'top top',
-            end: '+=1600',
-            pin: stage,
-            scrub: 0.65,
-            onUpdate(self) {
-              const active = Math.min(steps.length - 1, Math.floor(self.progress * steps.length))
-              steps.forEach((step, index) => {
-                step.classList.toggle('is-on', index === active)
-              })
+          0,
+        )
+        .from('.lp-queue-card', { autoAlpha: 0.35, duration: 0.28, stagger: 0.06 }, 0.08)
+        .addLabel('score', 1)
+        .to(scoreRing, { strokeDashoffset: circumference * (1 - ROLE_SCORE / 100), duration: 0.72 }, 1.08)
+        .to(
+          { value: 0 },
+          {
+            value: ROLE_SCORE,
+            duration: 0.72,
+            onUpdate() {
+              if (scoreValue) scoreValue.textContent = String(Math.round(this.targets()[0].value))
             },
           },
-        }).from('.lp-loop li', {
-          y: 48,
-          autoAlpha: 0,
-          stagger: 0.18,
-          ease: 'power2.out',
-        })
-        return () => {
-          steps.forEach((step) => step.classList.remove('is-on'))
+          1.08,
+        )
+        .from('.lp-score-reason', { autoAlpha: 0, y: 8, duration: 0.22, stagger: 0.08 }, 1.42)
+        .addLabel('tailor', 2)
+        .fromTo('.lp-diff-sheet', { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.22 }, 2.04)
+        .from('.lp-diff-line.is-del', { autoAlpha: 0, duration: 0.12, stagger: 0.16 }, 2.18)
+        .fromTo(
+          '.lp-diff-line.is-del .lp-diff-strike',
+          { scaleX: 0 },
+          { scaleX: 1, duration: 0.12, stagger: 0.16 },
+          2.26,
+        )
+        .fromTo(
+          '.lp-diff-line.is-add',
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.14, stagger: 0.16 },
+          2.42,
+        )
+        .addLabel('fill', 3)
+        .from('.lp-fill-row', { autoAlpha: 0.25, duration: 0.12, stagger: 0.1 }, 3.08)
+        .addLabel('approve', 4)
+        .from('.lp-gate-panel', { y: 14, autoAlpha: 0.45, duration: 0.24 }, 4.05)
+        .to({}, { duration: 0.7 }, 4.3)
+
+      const onHashClick = (event: MouseEvent) => {
+        const link = (event.target as Element | null)?.closest?.('a[href^="#"]')
+        if (!(link instanceof HTMLAnchorElement)) return
+        const id = link.getAttribute('href')?.slice(1)
+        if (!id) return
+        const trigger = timeline.scrollTrigger
+        if (!trigger) return
+        const chapterIndex: Record<string, number> = {
+          loop: 0,
+          desk: 0,
+          gate: 4,
         }
-      })
+        const index = chapterIndex[id]
+        if (index == null) return
+        event.preventDefault()
+        const progress = (index + 0.15) / 5
+        const y = trigger.start + (trigger.end - trigger.start) * progress
+        window.scrollTo({ top: y, behavior: 'auto' })
+      }
+      scope.addEventListener('click', onHashClick)
 
       ScrollTrigger.refresh()
       return () => {
+        scope.removeEventListener('click', onHashClick)
         splits.forEach((split) => split.revert())
-        media.revert()
       }
     },
-    { scope: root, dependencies: [reduced], revertOnUpdate: true },
+    { scope: root, dependencies: [reduced, desktop], revertOnUpdate: true },
   )
-
-  useEffect(() => {
-    const scope = root.current
-    if (!scope || reduced) return
-
-    const animations: JSAnimation[] = []
-    const splitters: TextSplitter[] = []
-    const cleanups: Array<() => void> = []
-
-    scope.querySelectorAll<HTMLElement>('[data-anime-split]').forEach((heading) => {
-      const split = splitText(heading, { words: { wrap: 'clip' }, accessible: true })
-      splitters.push(split)
-      animations.push(
-        animate(split.words, {
-          y: ['110%', '0%'],
-          delay: stagger(45),
-          duration: 700,
-          ease: 'out(3)',
-          autoplay: onScroll({
-            target: heading,
-            enter: 'bottom top',
-            sync: 'play pause',
-          }),
-        }),
-      )
-    })
-
-    animations.push(
-      animate('.lp-sources li', {
-        y: [28, 0],
-        opacity: [0.15, 1],
-        delay: stagger(90),
-        duration: 640,
-        ease: 'out(3)',
-        autoplay: onScroll({ target: '#gate', enter: 'bottom top', sync: 'play pause' }),
-      }),
-    )
-
-    animations.push(
-      animate('.lp-keys p', {
-        y: [22, 0],
-        opacity: [0.2, 1],
-        delay: stagger(80),
-        duration: 640,
-        ease: 'out(3)',
-        autoplay: onScroll({ target: '#keys', enter: 'bottom top', sync: 'play pause' }),
-      }),
-    )
-
-    scope.querySelectorAll<HTMLElement>('.lp-float-photo, .lp-stamp-photo, .lp-keys-photo').forEach((photo) => {
-      animations.push(
-        animate(photo, {
-          clipPath: ['inset(10% 8% 10% 8%)', 'inset(0% 0% 0% 0%)'],
-          duration: 900,
-          ease: 'out(3)',
-          autoplay: onScroll({
-            target: photo,
-            enter: 'bottom top',
-            sync: 'play pause',
-          }),
-        }),
-      )
-    })
-
-    const buttons = scope.querySelectorAll<HTMLElement>('.lp-btn, .lp-mark, .lp-icon')
-    buttons.forEach((button) => {
-      const enter = () => {
-        animations.push(animate(button, { scale: 1.045, duration: 280, ease: 'out(3)' }))
-      }
-      const leave = () => {
-        animations.push(animate(button, { scale: 1, duration: 280, ease: 'out(3)' }))
-      }
-      button.addEventListener('pointerenter', enter)
-      button.addEventListener('pointerleave', leave)
-      cleanups.push(() => {
-        button.removeEventListener('pointerenter', enter)
-        button.removeEventListener('pointerleave', leave)
-      })
-    })
-
-    return () => {
-      cleanups.forEach((cleanup) => cleanup())
-      animations.forEach((animation) => animation.revert())
-      splitters.forEach((split) => split.revert())
-    }
-  }, [reduced, root])
 }
