@@ -36,6 +36,35 @@
   opacity: 0.04;
 }
 
+/* ── Initial Pure-Black Reveal Curtain ─────────────────────────────────── */
+.lp-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #080b09;
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+
+.lp-curtain-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(95, 211, 154, 0.45);
+  color: #5fd39a;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lp.is-desk .lp-hero-anim {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
 /* ── Live 3D WebGL Stage ───────────────────────────────────────────────── */
 .lp-stage {
   position: fixed;
@@ -310,29 +339,29 @@
   font-weight: 500;
 }
 
+.lp-hero-copy {
+  max-width: 600px;
+  display: grid;
+  gap: 24px;
+}
+
 .lp-display {
   margin: 0;
-  font-size: clamp(3rem, 7.2vw, 6.4rem);
+  font-size: clamp(3rem, 6.4vw, 5.8rem);
   font-weight: 500;
   letter-spacing: -0.045em;
-  line-height: 1.08;
-  max-width: 15ch;
+  line-height: 1.06;
 }
 
 .lp-display span {
   display: block;
-  margin-top: 8px;
+  margin-top: 6px;
   font-weight: 400;
   color: var(--ink-2);
 }
 
-.lp-hero-foot {
-  margin-top: clamp(28px, 4vh, 44px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
+.lp-hero-actions {
+  margin-top: 8px;
 }
 
 .lp-lead {
@@ -440,11 +469,11 @@
   max-width: 52ch;
 }
 
-.lp-scatter-stage {
+.lp-anatomy-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .lp-float-card {
@@ -1099,18 +1128,8 @@ html.lp-cursor-on * {
     display: none;
   }
 
-  .lp-scatter-stage {
+  .lp-anatomy-grid {
     grid-template-columns: 1fr;
-  }
-
-  .lp-float-radar,
-  .lp-float-score,
-  .lp-float-route,
-  .lp-float-prov,
-  .lp-float-dom {
-    grid-column: 1 / -1;
-    margin-top: 0;
-    transform: none;
   }
 
   .lp-bento-grid {

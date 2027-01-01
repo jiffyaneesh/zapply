@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export type AgentCoreSceneProps = {
   reduced: boolean
@@ -57,8 +56,8 @@ export function AgentCoreScene({
     host.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60)
-    camera.position.set(0, 0.35, 8.2)
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60)
+    camera.position.set(0, 0.65, 8.8)
 
     const resize = () => {
       const w = Math.max(1, host.clientWidth)
@@ -70,174 +69,116 @@ export function AgentCoreScene({
     resize()
 
     const accentHex = dark ? 0x5fd39a : 0x1f6b4a
-    const inkHex = dark ? 0xedf2ee : 0x14201a
-    const glassTintHex = dark ? 0x14261d : 0xeaf2ed
+    const shellHex = dark ? 0x1c2721 : 0xdde5df
+    const metalHex = dark ? 0x2a3830 : 0xb8c5bd
 
-    // Studio three-point + rim lighting
-    const ambient = new THREE.AmbientLight(0xffffff, dark ? 0.55 : 0.9)
+    // Clean studio lighting
+    const ambient = new THREE.AmbientLight(0xffffff, dark ? 0.65 : 1.05)
     scene.add(ambient)
 
-    const keyLight = new THREE.DirectionalLight(0xf6fbf8, dark ? 2.2 : 2.6)
-    keyLight.position.set(4.5, 6, 5)
+    const keyLight = new THREE.DirectionalLight(0xffffff, dark ? 2.4 : 2.2)
+    keyLight.position.set(4.5, 6.5, 5.5)
     scene.add(keyLight)
 
-    const emeraldRim = new THREE.PointLight(accentHex, dark ? 14 : 9, 18, 1.4)
-    emeraldRim.position.set(-3.2, -1.6, 3.4)
-    scene.add(emeraldRim)
+    const fillLight = new THREE.DirectionalLight(accentHex, dark ? 1.6 : 0.9)
+    fillLight.position.set(-5, -2, 3)
+    scene.add(fillLight)
 
-    const topRim = new THREE.PointLight(0xd9f5e6, dark ? 8 : 5, 16, 1.6)
-    topRim.position.set(2.4, 4.0, -3.5)
-    scene.add(topRim)
+    const rimLight = new THREE.PointLight(accentHex, dark ? 10 : 6, 16, 1.5)
+    rimLight.position.set(1.5, 3.2, -3.5)
+    scene.add(rimLight)
 
-    // Root assembly for mouse parallax + scroll rotation
+    // Root assembly — positioned cleanly to the right on desktop so hero text stays uncluttered
     const rootGroup = new THREE.Group()
+    rootGroup.position.set(1.45, 0, 0)
+    rootGroup.rotation.set(0.28, -0.35, 0.08)
     scene.add(rootGroup)
 
-    // 1. Inner Crystalline Core (Icosahedron + wireframe lattice)
-    const coreGeo = new THREE.IcosahedronGeometry(0.92, 1)
-    const coreMat = new THREE.MeshPhysicalMaterial({
+    // 1. Precision Faceted Core Nucleus
+    const coreGeo = new THREE.OctahedronGeometry(0.68, 1)
+    const coreMat = new THREE.MeshStandardMaterial({
       color: accentHex,
       emissive: accentHex,
-      emissiveIntensity: dark ? 0.28 : 0.14,
-      roughness: 0.18,
-      metalness: 0.12,
-      clearcoat: 0.8,
-      transparent: true,
-      opacity: 0.86,
+      emissiveIntensity: dark ? 0.24 : 0.12,
+      roughness: 0.22,
+      metalness: 0.65,
       flatShading: true,
     })
     const coreMesh = new THREE.Mesh(coreGeo, coreMat)
     rootGroup.add(coreMesh)
 
-    const wireGeo = new THREE.IcosahedronGeometry(1.18, 1)
-    const wireEdges = new THREE.EdgesGeometry(wireGeo)
-    const wireMat = new THREE.LineBasicMaterial({
-      color: accentHex,
-      transparent: true,
-      opacity: dark ? 0.55 : 0.42,
-    })
-    const wireMesh = new THREE.LineSegments(wireEdges, wireMat)
-    rootGroup.add(wireMesh)
+    // 2. Five Coaxial Precision Wafer Rings (Exploded Reactor Cutaway)
+    const ringStack = new THREE.Group()
+    rootGroup.add(ringStack)
 
-    // 2. Five Exploding Glassmorphic Stage Planes (Discover -> Score -> Tailor -> Fill -> Approve)
-    const layerGroup = new THREE.Group()
-    rootGroup.add(layerGroup)
+    const ringGeo = new THREE.CylinderGeometry(1.58, 1.58, 0.11, 48, 1, true)
+    const capGeo = new THREE.RingGeometry(1.14, 1.58, 48)
+    const edgeGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(1.58, 1.58, 0.11, 48))
 
-    const planeGeo = new RoundedBoxGeometry(2.35, 1.48, 0.045, 3, 0.06)
-    const planeEdgesGeo = new THREE.EdgesGeometry(planeGeo)
-    const planes: Array<{
+    const layers: Array<{
       group: THREE.Group
-      mat: THREE.MeshPhysicalMaterial
+      bodyMat: THREE.MeshStandardMaterial
       edgeMat: THREE.LineBasicMaterial
-      baseIndex: number
     }> = []
 
     for (let i = 0; i < 5; i += 1) {
       const g = new THREE.Group()
-      const mat = new THREE.MeshPhysicalMaterial({
-        color: glassTintHex,
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: shellHex,
         emissive: accentHex,
-        emissiveIntensity: 0.04,
-        roughness: 0.14,
-        metalness: 0.08,
-        clearcoat: 0.9,
+        emissiveIntensity: 0.02,
+        roughness: 0.28,
+        metalness: 0.45,
+        side: THREE.DoubleSide,
         transparent: true,
-        opacity: dark ? 0.34 : 0.46,
+        opacity: dark ? 0.86 : 0.92,
       })
-      const mesh = new THREE.Mesh(planeGeo, mat)
-      g.add(mesh)
+
+      const wall = new THREE.Mesh(ringGeo, bodyMat)
+      g.add(wall)
+
+      const topCap = new THREE.Mesh(capGeo, bodyMat)
+      topCap.rotation.x = -Math.PI / 2
+      topCap.position.y = 0.055
+      g.add(topCap)
+
+      const botCap = new THREE.Mesh(capGeo, bodyMat)
+      botCap.rotation.x = Math.PI / 2
+      botCap.position.y = -0.055
+      g.add(botCap)
 
       const edgeMat = new THREE.LineBasicMaterial({
         color: accentHex,
         transparent: true,
-        opacity: dark ? 0.45 : 0.35,
+        opacity: dark ? 0.32 : 0.24,
       })
-      const edges = new THREE.LineSegments(planeEdgesGeo, edgeMat)
+      const edges = new THREE.LineSegments(edgeGeo, edgeMat)
       g.add(edges)
 
-      // Subtle inner precision bar on each glass plane
-      const barGeo = new THREE.BoxGeometry(0.68, 0.032, 0.055)
-      const barMat = new THREE.MeshBasicMaterial({
-        color: accentHex,
-        transparent: true,
-        opacity: 0.72,
-      })
-      const bar = new THREE.Mesh(barGeo, barMat)
-      bar.position.set(-0.62, 0.46, 0.01)
-      g.add(bar)
-
-      layerGroup.add(g)
-      planes.push({ group: g, mat, edgeMat, baseIndex: i })
+      ringStack.add(g)
+      layers.push({ group: g, bodyMat, edgeMat })
     }
 
-    // 3. Three Tilted Orbital Rings + Travelling Nodes
-    const orbitGroup = new THREE.Group()
-    rootGroup.add(orbitGroup)
-    const orbitNodes: Array<{ mesh: THREE.Mesh; radiusX: number; radiusZ: number; speed: number; offset: number; tilt: THREE.Euler }> = []
-
-    const ringSpecs = [
-      { rx: 2.35, rz: 1.85, tilt: new THREE.Euler(0.45, 0.2, 0.18), speed: 0.55 },
-      { rx: 2.75, rz: 2.15, tilt: new THREE.Euler(-0.55, 0.4, -0.25), speed: -0.42 },
-      { rx: 3.1, rz: 2.5, tilt: new THREE.Euler(0.15, -0.6, 0.48), speed: 0.33 },
-    ]
-
-    const nodeGeo = new THREE.SphereGeometry(0.052, 16, 16)
-    const nodeMat = new THREE.MeshBasicMaterial({ color: dark ? 0xd9f7e7 : 0x1f6b4a })
-
-    ringSpecs.forEach((spec, idx) => {
-      const pts: THREE.Vector3[] = []
-      const segments = 96
-      for (let s = 0; s <= segments; s += 1) {
-        const a = (s / segments) * Math.PI * 2
-        const v = new THREE.Vector3(Math.cos(a) * spec.rx, 0, Math.sin(a) * spec.rz)
-        v.applyEuler(spec.tilt)
-        pts.push(v)
-      }
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts)
-      const lineMat = new THREE.LineBasicMaterial({
-        color: idx === 0 ? accentHex : inkHex,
-        transparent: true,
-        opacity: idx === 0 ? 0.38 : dark ? 0.16 : 0.12,
-      })
-      orbitGroup.add(new THREE.Line(lineGeo, lineMat))
-
-      const node = new THREE.Mesh(nodeGeo, nodeMat)
-      orbitGroup.add(node)
-      orbitNodes.push({
-        mesh: node,
-        radiusX: spec.rx,
-        radiusZ: spec.rz,
-        speed: spec.speed,
-        offset: idx * 2.1,
-        tilt: spec.tilt,
-      })
-    })
-
-    // 4. Depth-cued Particle Field
-    const particleCount = 220
-    const particlePos = new Float32Array(particleCount * 3)
-    for (let i = 0; i < particleCount; i += 1) {
-      const r = 2.2 + ((i * 73) % 100) / 100 * 3.4
-      const theta = i * 2.39996
-      const phi = Math.acos(1 - 2 * ((i + 0.5) / particleCount))
-      particlePos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
-      particlePos[i * 3 + 1] = r * Math.cos(phi) * 0.72
-      particlePos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta)
-    }
-    const particleGeo = new THREE.BufferGeometry()
-    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3))
-    const particleMat = new THREE.PointsMaterial({
-      color: accentHex,
-      size: 0.036,
+    // 3. Two Precision Gimbal Rings
+    const gimbalGeo = new THREE.TorusGeometry(2.15, 0.014, 16, 96)
+    const gimbalMat = new THREE.MeshStandardMaterial({
+      color: metalHex,
+      roughness: 0.3,
+      metalness: 0.8,
       transparent: true,
-      opacity: dark ? 0.62 : 0.48,
-      sizeAttenuation: true,
+      opacity: 0.65,
     })
-    const particles = new THREE.Points(particleGeo, particleMat)
-    rootGroup.add(particles)
+    const gimbalA = new THREE.Mesh(gimbalGeo, gimbalMat)
+    gimbalA.rotation.set(Math.PI / 2.4, 0.2, 0)
+    rootGroup.add(gimbalA)
 
-    // 5. Approval Shockwave Ring
-    const shockGeo = new THREE.RingGeometry(1.15, 1.24, 64)
+    const gimbalB = new THREE.Mesh(gimbalGeo, gimbalMat)
+    gimbalB.scale.setScalar(1.12)
+    gimbalB.rotation.set(-Math.PI / 3.1, -0.35, 0.2)
+    rootGroup.add(gimbalB)
+
+    // 4. Approval Shockwave Ring
+    const shockGeo = new THREE.RingGeometry(1.4, 1.48, 64)
     const shockMat = new THREE.MeshBasicMaterial({
       color: accentHex,
       side: THREE.DoubleSide,
@@ -245,15 +186,16 @@ export function AgentCoreScene({
       opacity: 0,
     })
     const shockMesh = new THREE.Mesh(shockGeo, shockMat)
+    shockMesh.rotation.x = -Math.PI / 2
     rootGroup.add(shockMesh)
 
-    // Pointer tracking
+    // Subtle pointer tilt
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
     const onPointerMove = (event: PointerEvent) => {
       const nx = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1
       const ny = (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1
-      pointer.tx = nx * 0.32
-      pointer.ty = -ny * 0.22
+      pointer.tx = nx * 0.18
+      pointer.ty = -ny * 0.14
     }
     if (!reduced && !still) {
       window.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -268,65 +210,43 @@ export function AgentCoreScene({
 
     const renderFrame = (now: number) => {
       if (disposed) return
-      const t = reduced || still ? 0.8 : (now - startTime) * 0.001
+      const t = reduced || still ? 0.5 : (now - startTime) * 0.001
       const progress = Math.min(1, Math.max(0, progressRef.current ?? 0))
       const explode = Math.min(1, Math.max(0, explodeRef?.current ?? progress))
       const stamp = Math.min(1, Math.max(0, stampRef.current ?? 0))
 
-      // Smooth pointer damping
       pointer.x += (pointer.tx - pointer.x) * 0.06
       pointer.y += (pointer.ty - pointer.y) * 0.06
 
-      // Camera orbit driven by scroll progress + pointer
-      const orbitAngle = progress * Math.PI * 0.65 - 0.28 + pointer.x * 0.55
-      const camRadius = 7.9 - explode * 0.8
-      camera.position.x = Math.sin(orbitAngle) * camRadius * 0.42
-      camera.position.y = 0.45 + pointer.y * 0.65 - progress * 0.25
-      camera.position.z = Math.cos(orbitAngle * 0.5) * camRadius
-      camera.lookAt(0, 0, 0)
+      // Keep core on right in Hero, shift smoothly toward right-center in Engine
+      const targetX = window.innerWidth < 900 ? 0 : 1.55 - explode * 0.25
+      rootGroup.position.x += (targetX - rootGroup.position.x) * 0.08
+      rootGroup.rotation.y = -0.35 + progress * 0.9 + pointer.x
+      rootGroup.rotation.x = 0.28 + pointer.y * 0.6
 
-      // Rotate inner crystal
-      coreMesh.rotation.y = t * 0.32 + progress * 2.4
-      coreMesh.rotation.x = t * 0.18 + Math.sin(t * 0.4) * 0.15
-      wireMesh.rotation.y = -t * 0.22 - progress * 1.6
-      wireMesh.rotation.z = t * 0.14
+      coreMesh.rotation.y = t * 0.35 + progress * 1.8
+      coreMesh.rotation.x = t * 0.15
 
-      // Explode & highlight the 5 glassmorphic planes
+      gimbalA.rotation.z = t * 0.18
+      gimbalB.rotation.z = -t * 0.14
+
+      // Explode the 5 coaxial wafer rings cleanly along Y
       const activeStage = Math.min(4, Math.floor(progress * 5))
-      planes.forEach((p, idx) => {
+      layers.forEach((layer, idx) => {
         const centered = idx - 2
-        // When explode=0, planes stack tightly at slight angles; when explode=1, they fan out in Z and X
-        const spreadZ = centered * (0.14 + explode * 0.78)
-        const spreadX = centered * explode * 0.38
-        const spreadY = Math.sin(t * 0.9 + idx * 0.9) * 0.05 + centered * explode * 0.12
-        const isActive = idx === activeStage && explode > 0.08
+        const ySpacing = 0.16 + explode * 0.42
+        const targetY = centered * ySpacing
+        const isActive = idx === activeStage && explode > 0.05
 
-        p.group.position.set(spreadX, spreadY + (isActive ? 0.14 : 0), spreadZ)
-        p.group.rotation.set(
-          -0.18 + explode * 0.08 + pointer.y * 0.15,
-          -0.32 + idx * 0.05 + explode * 0.24 + pointer.x * 0.2,
-          0.04 * centered,
-        )
-        const targetScale = isActive ? 1.09 : 1.0
-        p.group.scale.setScalar(targetScale)
-        p.mat.emissiveIntensity = isActive ? (dark ? 0.22 : 0.14) : 0.03
-        p.edgeMat.opacity = isActive ? 0.92 : dark ? 0.36 : 0.28
+        layer.group.position.y = targetY
+        const s = 1 - Math.abs(centered) * 0.04 + (isActive ? 0.06 : 0)
+        layer.group.scale.set(s, 1, s)
+        layer.bodyMat.emissiveIntensity = isActive ? (dark ? 0.35 : 0.22) : 0.02
+        layer.edgeMat.opacity = isActive ? 0.92 : dark ? 0.28 : 0.2
       })
 
-      // Orbit nodes
-      orbitNodes.forEach((node) => {
-        const ang = t * node.speed + node.offset + progress * 2.0
-        const pos = new THREE.Vector3(Math.cos(ang) * node.radiusX, 0, Math.sin(ang) * node.radiusZ)
-        pos.applyEuler(node.tilt)
-        node.mesh.position.copy(pos)
-      })
-
-      particles.rotation.y = t * 0.04 + progress * 0.5
-
-      // Approval shockwave
       if (stamp > 0.02 && stamp < 0.98) {
-        const s = 1 + stamp * 2.8
-        shockMesh.scale.setScalar(s)
+        shockMesh.scale.setScalar(1 + stamp * 2.4)
         shockMat.opacity = (1 - stamp) * 0.85
       } else {
         shockMat.opacity = 0
@@ -347,19 +267,15 @@ export function AgentCoreScene({
       ro.disconnect()
       coreGeo.dispose()
       coreMat.dispose()
-      wireGeo.dispose()
-      wireEdges.dispose()
-      wireMat.dispose()
-      planeGeo.dispose()
-      planeEdgesGeo.dispose()
-      planes.forEach((p) => {
-        p.mat.dispose()
-        p.edgeMat.dispose()
+      ringGeo.dispose()
+      capGeo.dispose()
+      edgeGeo.dispose()
+      layers.forEach((l) => {
+        l.bodyMat.dispose()
+        l.edgeMat.dispose()
       })
-      nodeGeo.dispose()
-      nodeMat.dispose()
-      particleGeo.dispose()
-      particleMat.dispose()
+      gimbalGeo.dispose()
+      gimbalMat.dispose()
       shockGeo.dispose()
       shockMat.dispose()
       renderer.dispose()

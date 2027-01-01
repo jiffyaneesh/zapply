@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowUpRight, Moon, ShieldCheck, Sparkles, Terminal, Sun } from 'lucide-react'
+import { ArrowUpRight, Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react'
 import gsap from 'gsap'
 import { useSession } from '../auth/session'
 import { useDocumentScroll } from '../ui/documentScroll'
@@ -19,7 +19,6 @@ import {
   SCORE_REASONS,
   SOURCE_LABEL,
   SOURCE_MARK,
-  TELEMETRY_PILLS,
   type ChapterId,
 } from './holdMock'
 import { WORKBENCH_PATH } from './paths'
@@ -170,6 +169,13 @@ export function LandingPage() {
       ref={root}
       data-chapter={chapter}
     >
+      {/* Initial pure-black curtain for zero-flash reveal */}
+      {!reduced ? (
+        <div className="lp-curtain" aria-hidden="true">
+          <span className="lp-curtain-mark">Z</span>
+        </div>
+      ) : null}
+
       <FollowCursor enabled={desktop && !reduced} />
       <div className="lp-grain" aria-hidden="true" />
 
@@ -183,7 +189,6 @@ export function LandingPage() {
             Z
           </span>
           <span>Zapply</span>
-          <span className="lp-mark-ver">v2</span>
         </a>
         <nav className="lp-nav" aria-label="Landing">
           <a href="#thesis">Thesis</a>
@@ -238,51 +243,37 @@ export function LandingPage() {
       </div>
 
       <main>
-        {/* 1. MONUMENTAL 3D-LAYERED HERO */}
+        {/* 1. CLEAN LAYERED HERO */}
         <section className="lp-hero" id="hero" aria-labelledby="lp-title">
-          <div className="lp-leak" data-parallax="10" aria-hidden="true" />
           <div className="lp-hero-inner">
-            <div className="lp-hero-top">
-              <p className="lp-kicker">Self-hosted agentic workbench</p>
-              <div className="lp-telemetry-row">
-                {TELEMETRY_PILLS.map((pill) => (
-                  <div className="lp-telemetry-pill" key={pill.label}>
-                    <span className="lp-telemetry-key">{pill.label}</span>
-                    <span className="lp-telemetry-val">{pill.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             <div className="lp-hero-copy">
-              <h1 id="lp-title" className="lp-display" data-split={reduced ? undefined : true}>
+              <p className="lp-kicker lp-hero-anim">Self-hosted agentic workbench</p>
+              <h1 id="lp-title" className="lp-display lp-hero-anim">
                 The agent works.
                 <span>You see every decision.</span>
               </h1>
-              <div className="lp-hero-foot">
-                <p className="lp-lead">
-                  Zapply crawls public ATS boards, scores semantic fit, drafts honest resume diffs, and maps form fields
-                  with full provenance. Nothing submits until you hold.
-                </p>
-                <div className="lp-hero-actions">
-                  <Link className="lp-btn lp-btn-primary" to={primaryTo}>
-                    {primaryLabel}
-                    <ArrowUpRight size={15} strokeWidth={1.75} />
-                  </Link>
-                  <a className="lp-btn lp-btn-ghost" href="#desk">
-                    Explore the 5-stage core
-                  </a>
-                </div>
+              <p className="lp-lead lp-hero-anim">
+                Zapply crawls public ATS boards, scores semantic fit, drafts honest resume diffs, and maps form fields
+                with full provenance. Nothing submits until you hold.
+              </p>
+              <div className="lp-hero-actions lp-hero-anim">
+                <Link className="lp-btn lp-btn-primary" to={primaryTo}>
+                  {primaryLabel}
+                  <ArrowUpRight size={15} strokeWidth={1.75} />
+                </Link>
+                <a className="lp-btn lp-btn-ghost" href="#desk">
+                  Explore the 5-stage core
+                </a>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. EXPANDING ABSTRACT VIDEO PORTAL (ZettaJoule-style Definition Moment) */}
+        {/* 2. EXPANDING ABSTRACT VIDEO PORTAL */}
         <section className="lp-thesis" id="thesis" aria-labelledby="lp-thesis-title">
           <div className="lp-thesis-header">
             <p className="lp-kicker">00 / The Thesis</p>
-            <h2 id="lp-thesis-title" className="lp-editorial-title" data-split={reduced ? undefined : true}>
+            <h2 id="lp-thesis-title" className="lp-editorial-title">
               Autonomous, never blind.
             </h2>
           </div>
@@ -308,18 +299,18 @@ export function LandingPage() {
                 Every stage is a visible state change on the role—never a chat bubble, never a black box.
               </p>
               <div className="lp-portal-meta">
-                <span>STAGE_TRACK: SCORED → TAILORED → REVIEWED → FILLED → SUBMITTED</span>
+                <span>SCORED → TAILORED → REVIEWED → FILLED → SUBMITTED</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3. ASYMMETRIC / RANDOM-PLACEMENT CONSTELLATION */}
+        {/* 3. CLEAN EDITORIAL ANATOMY GRID */}
         <section className="lp-constellation" id="constellation" aria-labelledby="lp-constellation-title">
           <div className="lp-constellation-head">
             <p className="lp-kicker">01 / Anatomy of a role</p>
-            <h2 id="lp-constellation-title" className="lp-editorial-title" data-split={reduced ? undefined : true}>
-              Five signals, arranged in depth.
+            <h2 id="lp-constellation-title" className="lp-editorial-title">
+              Every signal, visible before submit.
             </h2>
             <p className="lp-constellation-sub">
               Before a single field is touched, the workbench surfaces the board source, the semantic match evidence,
@@ -327,9 +318,8 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="lp-scatter-stage">
-            {/* Scattered Card 1: ATS Radar */}
-            <article className="lp-float-card lp-float-radar" data-parallax-y="48">
+          <div className="lp-anatomy-grid">
+            <article className="lp-float-card" data-parallax-y="14">
               <header className="lp-float-head">
                 <span className="lp-float-tag">PUBLIC ATS RADAR</span>
                 <span className="lp-dot-live" aria-hidden="true" />
@@ -345,41 +335,21 @@ export function LandingPage() {
               </ul>
             </article>
 
-            {/* Scattered Card 2: Match Score Prism */}
-            <article className="lp-float-card lp-float-score" data-parallax-y="-36">
+            <article className="lp-float-card" data-parallax-y="-14">
               <header className="lp-float-head">
-                <span className="lp-float-tag">MATCH PRISM</span>
-                <code>≥ 75 FOREST</code>
+                <span className="lp-float-tag">MATCH & ROUTING</span>
+                <Sparkles size={14} strokeWidth={1.6} />
               </header>
               <div className="lp-mini-score">
                 <span className="lp-mini-num">82</span>
                 <div>
                   <strong>{ROLE.title}</strong>
-                  <p>{ROLE.company} · Strong on systems & deploy pipelines</p>
+                  <p>{ROLE.company} · Groq → Gemini → Heuristic</p>
                 </div>
               </div>
             </article>
 
-            {/* Scattered Card 3: LLM Routing */}
-            <article className="lp-float-card lp-float-route" data-parallax-y="64">
-              <header className="lp-float-head">
-                <span className="lp-float-tag">MODEL ROUTING</span>
-                <Sparkles size={14} strokeWidth={1.6} />
-              </header>
-              <p className="lp-route-chain">
-                <span>Groq</span>
-                <i>→</i>
-                <span>Gemini</span>
-                <i>→</i>
-                <span>Heuristic</span>
-              </p>
-              <p className="lp-float-note">
-                Prefers your Groq key for fast scoring; falls back cleanly to Gemini or deterministic heuristics.
-              </p>
-            </article>
-
-            {/* Scattered Card 4: Provenance Legend */}
-            <article className="lp-float-card lp-float-prov" data-parallax-y="-52">
+            <article className="lp-float-card" data-parallax-y="14">
               <header className="lp-float-head">
                 <span className="lp-float-tag">PROVENANCE CHIPS</span>
                 <ShieldCheck size={14} strokeWidth={1.6} />
@@ -398,17 +368,6 @@ export function LandingPage() {
                   <span>○</span> missing
                 </div>
               </div>
-            </article>
-
-            {/* Scattered Card 5: Playwright Trace */}
-            <article className="lp-float-card lp-float-dom" data-parallax-y="28">
-              <header className="lp-float-head">
-                <span className="lp-float-tag">PLAYWRIGHT FILL PROBE</span>
-                <Terminal size={14} strokeWidth={1.6} />
-              </header>
-              <pre className="lp-code-snippet">
-                <code>{`apply.fill({ mode: "no_submit", gate: "7K2M" })\n→ 5/6 fields mapped · 1 missing blocks hold`}</code>
-              </pre>
             </article>
           </div>
         </section>
@@ -547,12 +506,12 @@ export function LandingPage() {
         <section className="lp-keys" id="keys" aria-labelledby="lp-keys-title">
           <div className="lp-keys-head">
             <p className="lp-kicker">03 / Architecture & Sovereignty</p>
-            <h2 id="lp-keys-title" className="lp-editorial-title" data-split={reduced ? undefined : true}>
+            <h2 id="lp-keys-title" className="lp-editorial-title">
               Self-hosted. The desk stays yours.
             </h2>
             <p className="lp-keys-sub">
-              Inspired by local-first engineering. Jobs and public boards are shared; profiles, matches, tailors,
-              applies, traces, and LLM keys are strictly per account.
+              Jobs and public boards are shared; profiles, matches, tailors, applies, traces, and LLM keys are strictly
+              per account.
             </p>
           </div>
 
@@ -570,7 +529,7 @@ export function LandingPage() {
         {/* 6. MONUMENTAL CLOSE */}
         <section className="lp-close" id="close" aria-labelledby="lp-close-title">
           <p className="lp-kicker">Ready on localhost</p>
-          <h2 id="lp-close-title" className="lp-display-close" data-split={reduced ? undefined : true}>
+          <h2 id="lp-close-title" className="lp-display-close">
             Open the desk when you want the work visible.
           </h2>
           <div className="lp-close-actions">
